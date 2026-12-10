@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -38,9 +38,18 @@ interface AddProjectFormProps {
 
 export function AddProjectForm({ onSubmit, onCancel, initialData, submitButtonText = "Add Project" }: AddProjectFormProps) {
   const [isLoadingAi, setIsLoadingAi] = useState(false);
-  const [aiResult, setAiResult] = useState<PlagiarismCheckAndAbstractImproverOutput | null>(null);
+  const [aiResult, setAiResult] = useState<PlagiarismCheckAndAbstractImproverOutput | null>(
+    initialData?.originalityReport && initialData?.improvedAbstract
+      ? {
+          originalityReport: initialData.originalityReport,
+          improvedAbstract: initialData.improvedAbstract,
+        }
+      : null
+  );
   const [aiError, setAiError] = useState<string | null>(null);
-  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(
+    initialData?.uploadedFileName || null
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -51,25 +60,6 @@ export function AddProjectForm({ onSubmit, onCancel, initialData, submitButtonTe
       abstract: initialData?.abstract || "",
     },
   });
-
-  useEffect(() => {
-    if (initialData) {
-      form.reset({
-        title: initialData.title || "",
-        abstract: initialData.abstract || "",
-      });
-      setAiResult(
-        initialData.originalityReport && initialData.improvedAbstract
-          ? { originalityReport: initialData.originalityReport, improvedAbstract: initialData.improvedAbstract }
-          : null
-      );
-      setSelectedFileName(initialData.uploadedFileName || null);
-    } else {
-      form.reset({ title: "", abstract: "" });
-      setAiResult(null);
-      setSelectedFileName(null);
-    }
-  }, [initialData, form]);
 
   const handleAiCheck = async () => {
     const projectAbstract = form.getValues("abstract");

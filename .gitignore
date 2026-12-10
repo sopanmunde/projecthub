@@ -32,6 +32,19 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# python / backend
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# local database/debug artifacts
+*.db
+*.db-journal
+backup_before_phase1_reset.sql
+backup_*.sql
 
 # vercel
 .vercel

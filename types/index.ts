@@ -1,3 +1,4 @@
+import type { ProjectStatus } from "@/lib/rbac";
 
 export interface Member {
   id: string;
@@ -6,6 +7,7 @@ export interface Member {
   rollNo: string;
   email: string;
   contact: string;
+  isLeader?: boolean;
 }
 
 export interface Project {
@@ -15,4 +17,6 @@ export interface Project {
   originalityReport?: string;
   improvedAbstract?: string;
   uploadedFileName?: string;
+  status?: ProjectStatus;
+  reviewNotes?: string;
 }

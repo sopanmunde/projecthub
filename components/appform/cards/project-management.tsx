@@ -1,233 +1,136 @@
-
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AddProjectForm, type ProjectFormValues } from "@/components/appform/forms/add-project-form";
-import { ProjectCard } from "./project-card";
-import type { Project } from "@/types";
+import { useState } from "react";
+import { FolderKanban, PlusCircle, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import type { PlagiarismCheckAndAbstractImproverOutput } from "@/ai/flows/plagiarism-check-and-abstract-improver";
-import { PlusCircle, FolderKanban, XCircle } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { AddProjectForm, type ProjectFormValues } from "@/components/appform/forms/add-project-form";
+import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import type { Project } from "@/types";
+import { ProjectCard } from "./project-card";
+
+const MAX_PROJECTS_PER_GROUP = 3;
 
 interface ProjectManagementProps {
-  onProjectsChange?: (projects: Project[]) => void;
+  projects: Project[];
+  onAddProject: (
+    data: ProjectFormValues &
+      Partial<PlagiarismCheckAndAbstractImproverOutput> & { uploadedFileName?: string | null }
+  ) => Promise<void>;
+  onUpdateProject: (id: string, data: Omit<Project, "id">) => Promise<void>;
+  onRemoveProject: (id: string) => Promise<void>;
 }
 
-export function ProjectManagement({ onProjectsChange }: ProjectManagementProps) {
-  const [projects, setProjects] = useState<Project[]>([]);
+export function ProjectManagement({
+  projects,
+  onAddProject,
+  onUpdateProject,
+  onRemoveProject,
+}: ProjectManagementProps) {
   const [showAddProjectForm, setShowAddProjectForm] = useState(false);
-  const [maxAllowedProjects, setMaxAllowedProjects] = useState<number | null>(null);
-  const { toast } = useToast();
 
-  useEffect(() => {
-    onProjectsChange?.(projects);
-  }, [projects, onProjectsChange]);
+  const isProjectLimitReached = projects.length >= MAX_PROJECTS_PER_GROUP;
 
-  useEffect(() => {
-    if (maxAllowedProjects !== null && projects.length >= maxAllowedProjects && showAddProjectForm) {
+  async function handleAdd(
+    data: ProjectFormValues &
+      Partial<PlagiarismCheckAndAbstractImproverOutput> & { uploadedFileName?: string | null }
+  ) {
+    try {
+      await onAddProject(data);
       setShowAddProjectForm(false);
+      toast.success(`"${data.title}" saved to PostgreSQL.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to save project.");
     }
-  }, [projects.length, maxAllowedProjects, showAddProjectForm]);
+  }
 
-  const handleMaxProjectsChange = (value: string) => {
-    const numValue = parseInt(value, 10);
-    const newMax = isNaN(numValue) ? null : numValue;
-    setMaxAllowedProjects(newMax);
-
-    if (newMax !== null && projects.length > newMax) {
-      toast({
-        title: "Project Limit Reduced",
-        description: `Current project count (${projects.length}) exceeds the new limit (${newMax}). Please remove projects if necessary.`,
-        variant: "default",
-      });
+  async function handleUpdate(id: string, data: Omit<Project, "id">) {
+    try {
+      await onUpdateProject(id, data);
+      toast.success(`"${data.title}" updated.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to update project.");
     }
-    if (newMax !== null && projects.length >= newMax) {
-        setShowAddProjectForm(false);
+  }
+
+  async function handleRemove(id: string) {
+    try {
+      await onRemoveProject(id);
+      toast.success("Project removed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to remove project.");
     }
-  };
-
-  const handleAddProject = (newProjectData: ProjectFormValues & Partial<PlagiarismCheckAndAbstractImproverOutput> & { uploadedFileName?: string | null }) => {
-     if (maxAllowedProjects === null || projects.length >= maxAllowedProjects) {
-      toast({
-        title: "Cannot Add Project",
-        description: maxAllowedProjects === null ? "Please select the number of projects first." : `You have reached the maximum of ${maxAllowedProjects} projects.`,
-        variant: "destructive",
-      });
-      setShowAddProjectForm(false);
-      return;
-    }
-    const newProject: Project = {
-      id: crypto.randomUUID(), 
-      title: newProjectData.title,
-      abstract: newProjectData.abstract,
-      originalityReport: newProjectData.originalityReport,
-      improvedAbstract: newProjectData.improvedAbstract,
-      uploadedFileName: newProjectData.uploadedFileName === null ? undefined : newProjectData.uploadedFileName,
-    };
-    setProjects((prevProjects) => {
-       const updatedProjects = [...prevProjects, newProject];
-        if (maxAllowedProjects !== null && updatedProjects.length >= maxAllowedProjects) {
-          setShowAddProjectForm(false);
-        }
-        return updatedProjects;
-    });
-     toast({
-      title: "Project Added",
-      description: `"${newProject.title}" has been added.`,
-    });
-  };
-
-  const handleRemoveProject = (id: string) => {
-    const projectToRemove = projects.find(p => p.id === id);
-    setProjects((prevProjects) => prevProjects.filter((project) => project.id !== id));
-    if(projectToRemove){
-      toast({
-        title: "Project Removed",
-        description: `"${projectToRemove.title}" has been removed.`,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleUpdateProject = (id: string, updatedData: Omit<Project, "id">) => {
-    setProjects(prevProjects =>
-      prevProjects.map(project =>
-        project.id === id ? { id, ...updatedData } : project
-      )
-    );
-    toast({
-      title: "Project Updated",
-      description: `"${updatedData.title}" has been updated.`,
-    });
-  };
-
-
-  const isProjectLimitReached = maxAllowedProjects !== null && projects.length >= maxAllowedProjects;
-
-  const toggleShowAddProjectForm = () => {
-    if (!maxAllowedProjects && !showAddProjectForm) {
-      toast({
-        title: "Select Number of Projects",
-        description: "Please choose the number of projects first.",
-        variant: "default",
-      });
-      return;
-    }
-    if (isProjectLimitReached && !showAddProjectForm) {
-      toast({
-        title: "Project Limit Reached",
-        description: `You have reached the maximum of ${maxAllowedProjects} projects.`,
-        variant: "default",
-      });
-      return;
-    }
-    setShowAddProjectForm(prev => !prev);
-  };
-  
-  const addProjectButtonText = showAddProjectForm ? "Cancel Adding Project" : (isProjectLimitReached ? "Project Limit Reached" : "Add New Project");
-  const isAddButtonDisabled = (!maxAllowedProjects && !showAddProjectForm) || (isProjectLimitReached && !showAddProjectForm);
-
+  }
 
   return (
-    <Card className="mb-6 shadow-md transition-all duration-300 ease-in-out hover:shadow-lg hover:border-primary/70">
-      <CardHeader className="flex flex-row items-center justify-between">
+    <Card className="mb-6 shadow-xs transition-all hover:border-primary/60">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
         <div>
           <CardTitle className="text-xl flex items-center">
             <FolderKanban className="mr-2 h-5 w-5 text-primary" />
-            Project Details
+            Project Proposals ({projects.length} / {MAX_PROJECTS_PER_GROUP})
           </CardTitle>
-          <CardDescription>Manage your project titles and abstracts. Select number of projects first (max 3).</CardDescription>
+          <CardDescription>
+            Add up to 3 project ideas, run Gemini AI originality analysis, and attach documentation.
+          </CardDescription>
         </div>
-        <Button 
-          onClick={toggleShowAddProjectForm} 
-          size="sm" 
+
+        <Button
+          onClick={() => setShowAddProjectForm((prev) => !prev)}
+          size="sm"
           variant={showAddProjectForm ? "outline" : "default"}
-          disabled={isAddButtonDisabled}
+          disabled={isProjectLimitReached && !showAddProjectForm}
         >
           {showAddProjectForm ? (
             <XCircle className="mr-2 h-4 w-4" />
           ) : (
             <PlusCircle className="mr-2 h-4 w-4" />
           )}
-          {addProjectButtonText}
+          {showAddProjectForm
+            ? "Cancel Adding Project"
+            : isProjectLimitReached
+              ? "Project Limit Reached"
+              : "Add New Project"}
         </Button>
       </CardHeader>
-      <CardContent>
-        <div className="mb-6 space-y-2">
-          <Label htmlFor="max-projects-select">Number of Projects</Label>
-          <Select
-            value={maxAllowedProjects?.toString() || ""}
-            onValueChange={handleMaxProjectsChange}
-          >
-            <SelectTrigger id="max-projects-select" className="w-full md:w-[220px]">
-              <SelectValue placeholder="Select project count (1-3)" />
-            </SelectTrigger>
-            <SelectContent>
-              {[1, 2, 3].map(num => (
-                <SelectItem key={num} value={num.toString()}>
-                  {num} Project{num > 1 ? 's' : ''}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {maxAllowedProjects !== null && (
-            <p className="text-sm text-muted-foreground mt-1">
-              {projects.length} / {maxAllowedProjects} projects added.
-              {isProjectLimitReached && <span className="font-semibold"> Project limit reached.</span>}
-            </p>
-          )}
-        </div>
 
-        {showAddProjectForm && maxAllowedProjects && projects.length < maxAllowedProjects && (
-          <Card className="mt-6 mb-6 p-6 shadow-inner bg-secondary/10 border border-border/50 transition-colors duration-300 ease-in-out hover:border-primary/70">
+      <CardContent className="space-y-6">
+        {showAddProjectForm && !isProjectLimitReached && (
+          <Card className="p-6 bg-secondary/10 border border-border/60">
             <CardHeader className="p-0 pb-4 mb-4 border-b border-border/30">
-                <CardTitle className="text-lg font-semibold">Enter New Project Details</CardTitle>
-                <CardDescription>Provide the title and abstract for your project. Use the AI tool for checks.</CardDescription>
+              <CardTitle className="text-lg font-semibold">Enter New Project Details</CardTitle>
+              <CardDescription>
+                Provide the title and abstract for your project. Use the AI tool for originality checks.
+              </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-                <AddProjectForm
-                    onSubmit={handleAddProject}
-                    onCancel={() => setShowAddProjectForm(false)}
-                />
+              <AddProjectForm
+                onSubmit={handleAdd}
+                onCancel={() => setShowAddProjectForm(false)}
+              />
             </CardContent>
           </Card>
         )}
-        
-        {showAddProjectForm && isProjectLimitReached && (
-          <p className="text-destructive italic text-center py-4 mt-4">
-            The project limit is {maxAllowedProjects}. You cannot add more projects unless you increase the limit or remove existing ones.
-          </p>
-        )}
-         {showAddProjectForm && !maxAllowedProjects && (
-           <p className="text-muted-foreground italic text-center py-4 mt-4">
-            Please select the number of projects above before adding project details.
-          </p>
-        )}
 
-
-        {projects.length === 0 && !showAddProjectForm && (
+        {projects.length === 0 && !showAddProjectForm ? (
           <p className="text-muted-foreground italic text-center py-4">
-             {maxAllowedProjects === null ? "Select the number of projects to get started." : "No projects added yet. Click \"Add New Project\"."}
+            No project proposals added yet. Click &quot;Add New Project&quot; to begin.
           </p>
-        )}
-        {projects.length > 0 && (
-          <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${showAddProjectForm ? 'mt-6' : 'mt-2'}`}>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {projects.map((project) => (
-              <ProjectCard 
-                key={project.id} 
-                project={project} 
-                onRemove={handleRemoveProject} 
-                onUpdate={handleUpdateProject}
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onRemove={handleRemove}
+                onUpdate={handleUpdate}
               />
             ))}
           </div>
@@ -236,4 +139,3 @@ export function ProjectManagement({ onProjectsChange }: ProjectManagementProps) 
     </Card>
   );
 }
-

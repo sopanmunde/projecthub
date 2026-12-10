@@ -1,19 +1,10 @@
-"use client"
+"use client";
 
-import {
-  BadgeCheck,
-  Bell,
-  ChevronsUpDown,
-  CreditCard,
-  LogOut,
-  Sparkles,
-} from "lucide-react"
-
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar"
+import Link from "next/link";
+import { signOut } from "next-auth/react";
+import { BadgeCheck, ChevronsUpDown, LogOut, ShieldCheck } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,20 +13,33 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/ui/dropdown-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar"
-import { useUser, useClerk } from '@clerk/nextjs'
-import { useState } from 'react'
+} from "@/components/ui/sidebar";
+import { ROLE_LABELS, type UserRole } from "@/lib/rbac";
 
-export function NavUser({ user }: { user?: { name: string; email: string; avatar: string } }) {
-  const { isMobile } = useSidebar()
-  const { signOut } = useClerk()
-  const [userProfileOpen, setUserProfileOpen] = useState(false)
+interface NavUserProps {
+  user?: {
+    name?: string | null;
+    email?: string | null;
+    role?: UserRole;
+  };
+}
+
+export function NavUser({ user }: NavUserProps) {
+  const { isMobile } = useSidebar();
+  const displayName = user?.name || "ProjectHub User";
+  const displayEmail = user?.email || "signed-in@projecthub.edu";
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "U";
 
   return (
     <SidebarMenu>
@@ -47,12 +51,13 @@ export function NavUser({ user }: { user?: { name: string; email: string; avatar
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={user?.avatar} alt={user?.name || 'User'} />
-                <AvatarFallback className="rounded-lg">{user?.name ? user.name.charAt(0) : 'U'}</AvatarFallback>
+                <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
+                  {initials}
+                </AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">{user?.name}</span>
-                <span className="truncate text-xs">{user?.email}</span>
+                <span className="truncate font-semibold">{displayName}</span>
+                <span className="truncate text-xs text-muted-foreground">{displayEmail}</span>
               </div>
               <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -64,47 +69,44 @@ export function NavUser({ user }: { user?: { name: string; email: string; avatar
             sideOffset={4}
           >
             <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+              <div className="flex items-center gap-2 px-2 py-2 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user?.avatar || ''} alt={user?.name || 'User'} />
-                  <AvatarFallback className="rounded-lg">O</AvatarFallback>
+                  <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
+                    {initials}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{user?.name || 'Guest'}</span>
-                  <span className="truncate text-xs">{user?.email || 'Not logged in'}</span>
+                  <span className="truncate font-semibold">{displayName}</span>
+                  <span className="truncate text-xs text-muted-foreground">{displayEmail}</span>
+                  {user?.role && (
+                    <Badge variant="secondary" className="mt-1 w-fit text-[10px] px-1.5 py-0">
+                      <ShieldCheck className="mr-1 size-3" />
+                      {ROLE_LABELS[user.role]}
+                    </Badge>
+                  )}
                 </div>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <Sparkles />
-                Upgrade to Pro
+              <DropdownMenuItem asChild>
+                <Link href="/settings">
+                  <BadgeCheck className="mr-2 size-4" />
+                  Account & RBAC Profile
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => { window.location.href = '/settings'; }}>
-                <BadgeCheck />
-                Manage {user?.name || 'Guest'}&apos;s Account
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <CreditCard />
-                Billing
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Bell />
-                Notifications
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => { signOut(); window.location.href = '/'; }}>
-              <LogOut />
-              Log out
+            <DropdownMenuItem
+              onClick={() => signOut({ callbackUrl: "/sign-in" })}
+              className="text-destructive focus:text-destructive"
+            >
+              <LogOut className="mr-2 size-4" />
+              Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
-  )
+  );
 }

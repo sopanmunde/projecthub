@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "dev:all": "powershell -ExecutionPolicy Bypass -File ./start.ps1",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint ."
   },
   "dependencies": {
     "@alloc/quick-lru": "^5.2.0",
-    "@clerk/nextjs": "^6.36.5",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
@@ -47,7 +47,6 @@
     "@types/react-day-picker": "^5.3.0",
     "@types/three": "^0.178.1",
     "antd": "^5.29.3",
-    "bun": "^1.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^16.6.1",
@@ -58,6 +57,7 @@
     "lucide-react": "^0.511.0",
     "motion": "^12.23.26",
     "next": "16.1.0",
+    "next-auth": "^5.0.0-beta.32",
     "next-themes": "^0.4.6",
     "postcss": "^8.5.6",
     "react": "19.2.3",

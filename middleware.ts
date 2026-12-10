@@ -1,21 +1,40 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+﻿import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { canAccessRoute, getRoleHome } from "@/lib/rbac";
 
-const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
+const PROTECTED_PREFIXES = ["/dashboard", "/appform", "/settings", "/unauthorized"];
+const AUTH_ROUTES = ["/sign-in", "/sign-up"];
 
-const roleRedirects: Record<string, string> = {
-  Head: "/dashboard/head",
-  Manager: "/dashboard/manager",
-  Mentor: "/dashboard/mentor",
-  Student: "/dashboard/student",
-};
+export default auth((req) => {
+  const { pathname, search } = req.nextUrl;
+  const session = req.auth;
+  const isAuthenticated = Boolean(session?.user && session.accessToken);
 
+  const isAuthPage = AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  if (isAuthPage && isAuthenticated) {
+    return NextResponse.redirect(new URL(getRoleHome(session?.user?.role), req.url));
+  }
 
-// This middleware will check if the user is authenticated before accessing protected routes
+  const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  if (!isProtected) return NextResponse.next();
 
-export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) await auth.protect();
+  if (!isAuthenticated || !session?.user) {
+    const signInUrl = new URL("/sign-in", req.url);
+    signInUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
+    return NextResponse.redirect(signInUrl);
+  }
+
+  if (pathname === "/dashboard" || pathname === "/dashboard/") {
+    return NextResponse.redirect(new URL(getRoleHome(session.user.role), req.url));
+  }
+
+  if (!canAccessRoute(session.user.role, pathname)) {
+    return NextResponse.redirect(new URL("/unauthorized", req.url));
+  }
+
+  return NextResponse.next();
 });
 
 export const config = {
-  matcher: ["/((?!.\\..|_next).*)", "/"],
- };
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+};

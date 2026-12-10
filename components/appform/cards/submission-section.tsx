@@ -1,125 +1,115 @@
-
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
+import { Loader2, Send } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Send, CheckCircle, AlertCircle } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 
 interface SubmissionSectionProps {
   hasMembers: boolean;
   hasProjects: boolean;
   allProjectsHaveFiles: boolean;
+  pendingSubmitCount: number;
+  onSubmitAll: () => Promise<void>;
 }
 
-export function SubmissionSection({ hasMembers, hasProjects, allProjectsHaveFiles }: SubmissionSectionProps) {
-  const [submissionMessage, setSubmissionMessage] = useState("");
+export function SubmissionSection({
+  hasMembers,
+  hasProjects,
+  allProjectsHaveFiles,
+  pendingSubmitCount,
+  onSubmitAll,
+}: SubmissionSectionProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
-  const { toast } = useToast();
+  const [submissionMessage, setSubmissionMessage] = useState("");
 
-  const handleSubmit = () => {
-    if (!hasMembers || !hasProjects) {
-      toast({
-        title: "Submission Error",
-        description: "Please add at least one group member and one project before submitting.",
-        variant: "destructive",
-      });
-      setSubmissionMessage("Please add members and projects before submitting.");
-      return;
-    }
-
-    if (!allProjectsHaveFiles) {
-      toast({
-        title: "Submission Error",
-        description: "Please ensure all projects have an uploaded document before submitting.",
-        variant: "destructive",
-      });
-      setSubmissionMessage("Please upload a document for all projects.");
-      return;
-    }
-
-    if (!isConfirmed) {
-      toast({
-        title: "Confirmation Required",
-        description: "Please confirm that the information you entered is correct before submitting.",
-        variant: "destructive",
-      });
-      setSubmissionMessage("Please confirm the information is correct.");
+  async function handleSubmit() {
+    if (!hasMembers || !hasProjects || !allProjectsHaveFiles || !isConfirmed) {
+      toast.error("Please complete group members, project documents, and confirmation.");
       return;
     }
 
     setIsSubmitting(true);
     setSubmissionMessage("");
-    // Simulate API call
-    setTimeout(() => {
-      toast({
-        title: "Submission Successful!",
-        description: "Your project details have been submitted.",
-        variant: "default",
-        action: <CheckCircle className="text-green-500" />,
-      });
-      setSubmissionMessage("Project submitted successfully!");
+    try {
+      await onSubmitAll();
+      toast.success("All eligible project proposals have been submitted to your mentor!");
+      setSubmissionMessage("Project proposals submitted to PostgreSQL for mentor review.");
+      setIsConfirmed(false);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "Submission failed.";
+      toast.error(msg);
+      setSubmissionMessage(msg);
+    } finally {
       setIsSubmitting(false);
-      setIsConfirmed(false); // Reset confirmation after successful submission
-    }, 1500);
-  };
+    }
+  }
 
-  let guidanceMessage = "Ensure you have added group members, project details, uploaded a document for each project, and confirmed the information to enable submission.";
+  let guidanceMessage =
+    "Confirm the details above to submit your draft proposals for Faculty/Mentor review.";
   if (!hasMembers) guidanceMessage = "Add at least one group member to enable submission.";
-  else if (!hasProjects) guidanceMessage = "Add at least one project to enable submission.";
-  else if (!allProjectsHaveFiles) guidanceMessage = "Ensure all projects have an uploaded document to enable submission.";
-  else if (!isConfirmed) guidanceMessage = "Confirm the information is correct to enable submission.";
+  else if (!hasProjects) guidanceMessage = "Add at least one project proposal to enable submission.";
+  else if (!allProjectsHaveFiles)
+    guidanceMessage = "Attach a document file name to each project proposal before submitting.";
+  else if (pendingSubmitCount === 0)
+    guidanceMessage = "All current project proposals are already submitted or reviewed.";
+  else if (!isConfirmed) guidanceMessage = "Check the confirmation box to enable submission.";
 
+  const canSubmit =
+    !isSubmitting &&
+    hasMembers &&
+    hasProjects &&
+    allProjectsHaveFiles &&
+    pendingSubmitCount > 0 &&
+    isConfirmed;
 
   return (
-    <Card className="shadow-md transition-all duration-300 ease-in-out hover:shadow-lg hover:border-primary/70">
+    <Card className="shadow-xs transition-all hover:border-primary/60">
       <CardHeader>
         <CardTitle className="text-xl flex items-center">
           <Send className="mr-2 h-5 w-5 text-primary" />
           Submit Your Work
         </CardTitle>
       </CardHeader>
-      <CardContent className="text-center">
-        <div className="flex items-center space-x-2 mb-6 justify-center">
-          <Checkbox 
-            id="confirmation-checkbox" 
-            checked={isConfirmed} 
-            onCheckedChange={(checked) => setIsConfirmed(checked as boolean)}
+      <CardContent className="text-center space-y-4">
+        <div className="flex items-center justify-center space-x-2">
+          <Checkbox
+            id="confirmation-checkbox"
+            checked={isConfirmed}
+            onCheckedChange={(checked) => setIsConfirmed(checked === true)}
             aria-label="Confirm information is correct"
           />
-          <Label 
-            htmlFor="confirmation-checkbox" 
-            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-          >
-            I confirm that the above information is correct.
+          <Label htmlFor="confirmation-checkbox" className="text-sm font-medium leading-none">
+            I confirm that the group and project information above is accurate.
           </Label>
         </div>
 
-        <Button 
-          onClick={handleSubmit} 
-          disabled={isSubmitting || !hasMembers || !hasProjects || !allProjectsHaveFiles || !isConfirmed} 
-          size="sm" 
-          className="w-full sm:w-auto"
-        >
+        <Button onClick={handleSubmit} disabled={!canSubmit} size="sm">
           {isSubmitting ? (
-            <><AlertCircle className="mr-2 h-4 w-4 animate-spin" /> Submitting...</>
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Submitting...
+            </>
           ) : (
-            <><Send className="mr-2 h-4 w-4" /> Submit All Details</>
+            <>
+              <Send className="mr-2 h-4 w-4" />
+              Submit Proposals ({pendingSubmitCount})
+            </>
           )}
         </Button>
+
         {submissionMessage && (
-          <p className={`mt-4 text-sm ${submissionMessage.includes("successfully") ? "text-green-600" : "text-destructive"}`}>
+          <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
             {submissionMessage}
           </p>
         )}
-        {(!hasMembers || !hasProjects || !allProjectsHaveFiles || !isConfirmed) && !isSubmitting && (
-           <p className="mt-4 text-sm text-muted-foreground">
-            {guidanceMessage}
-          </p>
+
+        {!canSubmit && !isSubmitting && (
+          <p className="text-sm text-muted-foreground">{guidanceMessage}</p>
         )}
       </CardContent>
     </Card>

@@ -1,88 +1,132 @@
-'use client'
-import { Logo } from '@/components/logo'
-import Link from 'next/link'
-import { ChevronDown, Menu, X } from 'lucide-react'
-import { ModeToggle } from '@/components/mode-toggle'
-import { UserButton } from '@clerk/nextjs'
+"use client";
 
+import { useState } from "react";
+import Link from "next/link";
+import { signOut, useSession } from "next-auth/react";
+import { ArrowRight, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { ModeToggle } from "@/components/mode-toggle";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/ui/dropdown-menu";
+import { getRoleHome, ROLE_LABELS } from "@/lib/rbac";
 
-const menuItems = [
-    { name: 'Solution', href: '#' },
-    { name: 'Login', href: '/sign-in' },
-    // { name: 'Signup', href: '/sign-up' },
-]
+export default function Nav() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { data: session, status } = useSession();
+  const isAuthenticated = status === "authenticated" && Boolean(session?.user);
+  const dashboardHref = getRoleHome(session?.user?.role);
 
-export default function Nav () {
-    return (
-        <nav className="fixed z-20 w-full border-b border-dashed bg-white backdrop-blur md:relative dark:bg-zinc-950/50 lg:dark:bg-transparent">
-                    <div className="m-auto max-w-5xl px-6">
-                        <div className="flex flex-wrap items-center justify-between gap-6 py-3 lg:gap-0 lg:py-4">
-                            <div className="flex w-full justify-between lg:w-auto">
-                                <Link
-                                    href="/"
-                                    aria-label="home"
-                                    className="flex items-center space-x-2">
-                                    <Logo />
-                                </Link>
+  return (
+    <nav className="sticky top-0 z-30 w-full border-b border-dashed bg-background/85 backdrop-blur-md">
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3 lg:py-4">
+          <div className="flex w-full items-center justify-between lg:w-auto">
+            <Link href="/" aria-label="ProjectHub Home" className="flex items-center gap-2">
+              <Logo />
+            </Link>
 
-                                <button
-                                
-                                    className="relative z-20 -m-2.5 -mr-4 block cursor-pointer p-2.5 lg:hidden">
-                                    <Menu className="in-data-[state=active]:rotate-180 in-data-[state=active]:scale-0 in-data-[state=active]:opacity-0 m-auto size-6 duration-200" />
-                                    <X className="in-data-[state=active]:rotate-0 in-data-[state=active]:scale-100 in-data-[state=active]:opacity-100 absolute inset-0 m-auto size-6 -rotate-180 scale-0 opacity-0 duration-200" />
-                                </button>
-                            </div>
+            <button
+              type="button"
+              aria-label="Toggle menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="relative z-20 -mr-2 block cursor-pointer p-2 lg:hidden"
+            >
+              {menuOpen ? <X className="size-6" /> : <Menu className="size-6" />}
+            </button>
+          </div>
 
-                            <div className="bg-background in-data-[state=active]:block lg:in-data-[state=active]:flex mb-6 hidden w-full flex-wrap items-center justify-end space-y-8 rounded-3xl border p-6 shadow-2xl shadow-zinc-300/20 md:flex-nowrap lg:m-0 lg:flex lg:w-fit lg:gap-6 lg:space-y-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none dark:shadow-none dark:lg:bg-transparent">
-                                <div className="lg:pr-4">
-                                    <ul className="space-y-6 text-base lg:flex lg:gap-8 lg:space-y-0 lg:text-sm">
-                                        {menuItems.map((item, index) => (
-                                            <li key={index}>
-                                                <Link
-                                                    href={item.href}
-                                                    className="text-muted-foreground hover:text-accent-foreground block duration-150">
-                                                    <span>{item.name}</span>
-                                                </Link>
-                                            </li>
-                                        ))}
-                                   </ul>
-                                </div>
-                               <div className='lg:pr-4 w-full'>
-                                 <DropdownMenu>
-                                  <DropdownMenuTrigger>Register</DropdownMenuTrigger>
-                                   <DropdownMenuContent>
-                                     <Link href="/sign-up">
-                                      <DropdownMenuItem>Head</DropdownMenuItem>
-                                     </Link>
-                                     <DropdownMenuSeparator />
-                                     <Link href="/sign-up">
-                                      <DropdownMenuItem>Manager</DropdownMenuItem>
-                                     </Link>
-                                     <DropdownMenuSeparator />
-                                     <Link href="/sign-up">
-                                      <DropdownMenuItem>Mentor</DropdownMenuItem>
-                                     </Link>
-                                     <DropdownMenuSeparator />
-                                     <Link href="/sign-up">
-                                      <DropdownMenuItem>Students</DropdownMenuItem>
-                                     </Link>
-                                   </DropdownMenuContent>
-                                 </DropdownMenu>
-                               </div>
-                                <div className="flex w-full flex-col space-y-3 sm:flex-row sm:gap-3 sm:space-y-0 md:w-fit lg:border-l lg:pl-6">
-                                   <ModeToggle/>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    </nav>
-    )
+          <div
+            className={`${
+              menuOpen ? "flex" : "hidden"
+            } w-full flex-col gap-4 rounded-2xl border bg-background p-4 shadow-lg lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+          >
+            <div className="flex flex-col gap-3 text-sm lg:flex-row lg:items-center lg:gap-6">
+              <Link
+                href="/#features"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => setMenuOpen(false)}
+              >
+                Features
+              </Link>
+              {isAuthenticated ? (
+                <>
+                  <Link
+                    href={dashboardHref}
+                    className="font-medium text-foreground hover:text-primary transition-colors flex items-center gap-1.5"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <ShieldCheck className="size-4 text-primary" />
+                    Dashboard
+                  </Link>
+                  {session?.user?.role && (
+                    <Badge variant="secondary" className="w-fit">
+                      {ROLE_LABELS[session.user.role]}
+                    </Badge>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/sign-in"
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    Sign In
+                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm" className="justify-start px-0 lg:px-3">
+                        Register
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href="/sign-up?tab=student">Student (Group / Individual)</Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <Link href="/sign-up?tab=staff&role=FACULTY">Faculty / Mentor Access</Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/sign-up?tab=staff&role=PRINCIPAL">Principal Access</Link>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 lg:border-l lg:pl-5">
+              <ModeToggle />
+              {isAuthenticated ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => signOut({ callbackUrl: "/" })}
+                >
+                  <LogOut className="mr-1.5 size-4" />
+                  Sign Out
+                </Button>
+              ) : (
+                <Button size="sm" asChild>
+                  <Link href="/sign-in">
+                    Launch Workspace
+                    <ArrowRight className="ml-1.5 size-4" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
 }
