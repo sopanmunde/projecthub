@@ -2,21 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowUpRight, Loader2, RefreshCw } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { AdminUsersPanel } from "@/components/dashboard/admin-users-panel";
 import { CampaignOverview } from "@/components/dashboard/campaign-overview";
+import { GovernanceWorkflow } from "@/components/dashboard/governance-workflow";
 import { GroupsPanel } from "@/components/dashboard/groups-panel";
 import { ProjectsTable } from "@/components/dashboard/projects-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   apiFetch,
   type AuditLogDto,
   type DashboardSummaryDto,
+  type ProjectDto,
   type UserDto,
 } from "@/lib/backend-client";
-import type { UserRole } from "@/lib/rbac";
+import { hasAnyRole, type UserRole } from "@/lib/rbac";
 
 interface RoleDashboardProps {
   expectedRole: UserRole;
@@ -24,67 +28,88 @@ interface RoleDashboardProps {
   subtitle: string;
 }
 
-export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardProps) {
+export function RoleDashboard({
+  expectedRole,
+  title,
+  subtitle,
+}: RoleDashboardProps) {
+  const { data: session } = useSession();
+  const roles = session?.user?.roles?.length
+    ? session.user.roles
+    : [expectedRole];
+  const canReadUsers = hasAnyRole(roles, [
+    "ADMIN",
+    "PRINCIPAL",
+    "HOD",
+    "COORDINATOR",
+  ]);
+  const canReadAudit = hasAnyRole(roles, ["ADMIN", "PRINCIPAL"]);
+
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(null);
+  const [projects, setProjects] = useState<ProjectDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const canGovern = canReadUsers;
   const loadData = useCallback(async () => {
     setError(null);
     try {
-      const summaryData = await apiFetch<DashboardSummaryDto>("/dashboard/summary");
+      const summaryData = await apiFetch<DashboardSummaryDto>(
+        "/dashboard/summary"
+      );
       setSummary(summaryData);
 
-      if (["ADMIN","PRINCIPAL","HOD"].includes(String(summaryData.role))) {
-        const [usersData, logsData] = await Promise.all([
-          apiFetch<UserDto[]>("/admin/users?limit=200"),
-          apiFetch<AuditLogDto[]>("/admin/audit-logs?limit=50"),
-        ]);
+      if (canGovern) {
+        const projectsData = await apiFetch<ProjectDto[]>("/projects?limit=200");
+        setProjects(projectsData);
+      }
+
+      if (canReadUsers) {
+        const usersData = await apiFetch<UserDto[]>("/admin/users?limit=200");
         setUsers(usersData);
+      }
+      if (canReadAudit) {
+        const logsData = await apiFetch<AuditLogDto[]>(
+          "/admin/audit-logs?limit=50"
+        );
         setAuditLogs(logsData);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load workspace data.");
+      setError(
+        err instanceof Error ? err.message : "Failed to load workspace data."
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canGovern, canReadUsers, canReadAudit]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
   if (loading) {
-    return (
-      <div className="flex min-h-[320px] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-primary" />
-      </div>
-    );
+    return <LoadingState label="Loading workspace..." />;
   }
 
   if (error || !summary) {
     return (
-      <Alert variant="destructive">
-        <AlertCircle className="size-4" />
-        <AlertTitle>Backend connection issue</AlertTitle>
-        <AlertDescription className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <span>
-            {error ?? "Could not fetch dashboard summary."} Make sure FastAPI is running on port
-            8000 and PostgreSQL is started.
-          </span>
-          <Button variant="outline" size="sm" onClick={() => void loadData()}>
-            <RefreshCw className="mr-1.5 size-3.5" />
-            Retry
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <ErrorState
+        title="Backend connection issue"
+        description={`${error ?? "Could not fetch dashboard summary."} Make sure FastAPI is running on port 8000 and PostgreSQL is started.`}
+        onRetry={() => void loadData()}
+      />
     );
   }
 
-  const showGovernanceTab = ["ADMIN","PRINCIPAL","HOD"].includes(String(expectedRole));
-  const defaultTab = expectedRole === "ADMIN" ? "users" : "proposals";
+  const showGovernanceTab = canReadUsers;
+  const defaultTab = hasAnyRole(roles, ["ADMIN"])
+    ? "users"
+    : canGovern
+      ? "workflow"
+      : "proposals";
+  const canSubmitIdea = hasAnyRole(roles, ["STUDENT", "ADMIN"]);
 
   return (
     <div className="space-y-6">
@@ -93,12 +118,12 @@ export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardPr
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <ButtonGroup>
           <Button variant="outline" size="sm" onClick={() => void loadData()}>
             <RefreshCw className="mr-1.5 size-3.5" />
             Refresh
           </Button>
-          {(summary.role === "STUDENT" || summary.role === "ADMIN") && (
+          {canSubmitIdea && (
             <Button size="sm" asChild>
               <Link href="/appform">
                 Open Idea Submission Form
@@ -106,7 +131,7 @@ export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardPr
               </Link>
             </Button>
           )}
-        </div>
+        </ButtonGroup>
       </div>
 
       <CampaignOverview summary={summary} />
@@ -115,8 +140,11 @@ export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardPr
         <TabsList>
           {showGovernanceTab && (
             <TabsTrigger value="users">
-              Users & RBAC ({users.length})
+              Users &amp; RBAC ({users.length})
             </TabsTrigger>
+          )}
+          {showGovernanceTab && (
+            <TabsTrigger value="workflow">Governance Workflow</TabsTrigger>
           )}
           <TabsTrigger value="proposals">
             Proposals ({summary.recent_projects.length})
@@ -127,11 +155,22 @@ export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardPr
         </TabsList>
 
         {showGovernanceTab && (
+          <TabsContent value="workflow">
+            <GovernanceWorkflow
+              groups={summary.groups}
+              projects={projects}
+              mentors={summary.mentors}
+              roles={roles}
+              onRefresh={loadData}
+            />
+          </TabsContent>
+        )}
+        {showGovernanceTab && (
           <TabsContent value="users">
             <AdminUsersPanel
               users={users}
               auditLogs={auditLogs}
-              canMutate={summary.role === "ADMIN"}
+              canMutate={hasAnyRole(roles, ["ADMIN"])}
               onRefresh={loadData}
             />
           </TabsContent>
@@ -140,7 +179,7 @@ export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardPr
         <TabsContent value="proposals">
           <ProjectsTable
             projects={summary.recent_projects}
-            role={summary.role as UserRole}
+            roles={roles}
             onRefresh={loadData}
           />
         </TabsContent>
@@ -149,7 +188,7 @@ export function RoleDashboard({ expectedRole, title, subtitle }: RoleDashboardPr
           <GroupsPanel
             groups={summary.groups}
             mentors={summary.mentors}
-            role={summary.role as UserRole}
+            roles={roles}
             onRefresh={loadData}
           />
         </TabsContent>

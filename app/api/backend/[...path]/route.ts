@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 
 const FASTAPI_URL = process.env.FASTAPI_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-const ALLOWED_TOP_SEGMENTS = new Set(["auth", "admin", "groups", "projects", "dashboard"]);
+const ALLOWED_TOP_SEGMENTS = new Set(["auth", "admin", "groups", "projects", "dashboard", "workspace"]);
 
 async function proxyToFastApi(
   request: NextRequest,

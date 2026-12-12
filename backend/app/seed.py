@@ -1,4 +1,4 @@
-﻿"""Idempotent seed helper for roles, permissions, demo users, and sample data."""
+"""Idempotent seed helper for roles, permissions, demo users, and sample data."""
 
 from __future__ import annotations
 
@@ -23,35 +23,10 @@ from app.models import (
     UserRoleAssignment,
     UserStatus,
 )
+from app.rbac import PERMISSIONS, ROLE_NAMES, ROLE_PERMISSIONS
 from app.security import hash_password
 
 DEMO_PASSWORD = "Password123!"
-
-ROLE_NAMES = ["ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY", "STUDENT"]
-
-# Minimal permission codes used by middleware/guards; matrix enforced in code + this table.
-PERMISSIONS = [
-    "users.manage", "users.read", "departments.manage", "departments.read",
-    "groups.manage", "groups.read", "groups.approve",
-    "projects.manage", "projects.read", "projects.approve",
-    "guides.manage", "guides.approve",
-    "milestones.manage", "milestones.read",
-    "submissions.manage", "submissions.read",
-    "reviews.manage", "reviews.read",
-    "marks.manage", "marks.read", "marks.lock", "marks.publish",
-    "rubrics.manage", "rubrics.read",
-    "announcements.manage", "announcements.read",
-    "reports.read", "audit.read",
-]
-
-ROLE_PERMS = {
-    "ADMIN": PERMISSIONS,
-    "PRINCIPAL": ["users.read","departments.read","groups.read","projects.read","projects.approve","guides.approve","milestones.read","submissions.read","reviews.read","marks.read","marks.publish","rubrics.read","announcements.manage","announcements.read","reports.read","audit.read"],
-    "HOD": ["users.read","departments.read","groups.read","groups.approve","projects.read","projects.approve","guides.approve","milestones.read","submissions.read","reviews.read","reviews.manage","marks.read","marks.lock","rubrics.read","rubrics.manage","announcements.manage","announcements.read","reports.read"],
-    "COORDINATOR": ["users.read","departments.read","groups.manage","groups.read","groups.approve","projects.read","guides.manage","milestones.read","submissions.read","reviews.manage","reviews.read","marks.manage","marks.read","rubrics.read","announcements.manage","announcements.read","reports.read"],
-    "FACULTY": ["users.read","departments.read","groups.read","projects.read","projects.approve","milestones.manage","milestones.read","submissions.read","reviews.read","marks.manage","marks.read","rubrics.read","announcements.read","reports.read"],
-    "STUDENT": ["departments.read","groups.manage","groups.read","projects.manage","projects.read","milestones.manage","milestones.read","submissions.manage","submissions.read","reviews.read","marks.read","announcements.read","reports.read"],
-}
 
 
 def _get_or_create_role(db: Session, name: str) -> Role:
@@ -77,18 +52,24 @@ def _get_or_create_perm(db: Session, code: str) -> Permission:
 def ensure_rbac(db: Session) -> dict[str, Role]:
     roles = {name: _get_or_create_role(db, name) for name in ROLE_NAMES}
     perms = {code: _get_or_create_perm(db, code) for code in PERMISSIONS}
-    for role_name, codes in ROLE_PERMS.items():
+    for role_name, codes in ROLE_PERMISSIONS.items():
         role = roles[role_name]
-        existing = {rp.permission_id for rp in db.scalars(select(RolePermission).where(RolePermission.role_id == role.id)).all()}
-        for code in codes:
-            perm = perms[code]
-            if perm.id not in existing:
-                db.add(RolePermission(role_id=role.id, permission_id=perm.id))
+        desired_ids = {perms[code].id for code in codes}
+        existing = list(db.scalars(select(RolePermission).where(RolePermission.role_id == role.id)).all())
+        for link in existing:
+            if link.permission_id not in desired_ids:
+                db.delete(link)
+        existing_ids = {link.permission_id for link in existing}
+        for permission_id in desired_ids - existing_ids:
+            db.add(RolePermission(role_id=role.id, permission_id=permission_id))
     db.flush()
     return roles
 
 
 def _assign_role(db: Session, user: User, role: Role, department: Department | None = None, *, primary: bool = False) -> None:
+    if primary:
+        for assignment in db.scalars(select(UserRoleAssignment).where(UserRoleAssignment.user_id == user.id, UserRoleAssignment.is_primary.is_(True))).all():
+            assignment.is_primary = False
     existing = db.scalar(select(UserRoleAssignment).where(UserRoleAssignment.user_id == user.id, UserRoleAssignment.role_id == role.id, UserRoleAssignment.department_id == (department.id if department else None)))
     if existing:
         if primary:

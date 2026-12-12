@@ -15,6 +15,8 @@ export default auth((req) => {
     return NextResponse.redirect(new URL(getRoleHome(session?.user?.role), req.url));
   }
 
+  const sessionRoles = session?.user?.roles ?? (session?.user?.role ? [session.user.role] : []);
+
   const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   if (!isProtected) return NextResponse.next();
 
@@ -28,7 +30,7 @@ export default auth((req) => {
     return NextResponse.redirect(new URL(getRoleHome(session.user.role), req.url));
   }
 
-  if (!canAccessRoute(session.user.role, pathname)) {
+  if (!canAccessRoute(sessionRoles, pathname)) {
     return NextResponse.redirect(new URL("/unauthorized", req.url));
   }
 

@@ -9,6 +9,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item";
+import { TypographyH3, TypographyMuted } from "@/components/ui/typography";
 import { ROLE_LABELS } from "@/lib/rbac";
 
 export default async function SettingsPage() {
@@ -21,58 +31,77 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Account & RBAC Profile</h1>
-        <p className="text-sm text-muted-foreground">
+      <div className="space-y-1">
+        <TypographyH3 className="text-2xl font-bold">
+          Account &amp; RBAC Profile
+        </TypographyH3>
+        <TypographyMuted>
           Managed by NextAuth v5 and verified against FastAPI + PostgreSQL.
-        </p>
+        </TypographyMuted>
       </div>
 
       <Card className="shadow-xs">
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-lg">
             <UserCheck className="size-5 text-primary" />
             {user.name}
           </CardTitle>
-          <CardDescription>Authenticated session claims and role assignment</CardDescription>
+          <CardDescription>
+            Authenticated session claims and role assignment
+          </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-lg border p-3.5 space-y-1">
-            <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Mail className="size-3.5" />
-              Email Address
-            </div>
-            <div className="text-sm font-medium">{user.email}</div>
-          </div>
-
-          <div className="rounded-lg border p-3.5 space-y-1">
-            <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5" />
-              Assigned Role
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge>{ROLE_LABELS[user.role]}</Badge>
-              <Badge variant="outline">{user.status}</Badge>
-            </div>
-          </div>
-
-          <div className="rounded-lg border p-3.5 space-y-1">
-            <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Building2 className="size-3.5" />
-              Department
-            </div>
-            <div className="text-sm font-medium">{user.department || "Not specified"}</div>
-          </div>
-
-          <div className="rounded-lg border p-3.5 space-y-1">
-            <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Users className="size-3.5" />
-              Project Group
-            </div>
-            <div className="text-sm font-medium">
-              {user.groupName || (user.role === "STUDENT" ? "No group assigned yet" : "N/A")}
-            </div>
-          </div>
+        <CardContent>
+          <ItemGroup className="rounded-lg border">
+            <Item>
+              <ItemMedia variant="icon">
+                <Mail />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>Email Address</ItemTitle>
+                <ItemDescription>{user.email}</ItemDescription>
+              </ItemContent>
+            </Item>
+            <ItemSeparator />
+            <Item>
+              <ItemMedia variant="icon">
+                <ShieldCheck />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>Assigned Role &amp; Status</ItemTitle>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <Badge>{ROLE_LABELS[user.role]}</Badge>
+                  <Badge variant="outline">{user.status}</Badge>
+                </div>
+              </ItemContent>
+            </Item>
+            <ItemSeparator />
+            <Item>
+              <ItemMedia variant="icon">
+                <Building2 />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>Department</ItemTitle>
+                <ItemDescription>
+                  {user.department || "Not specified"}
+                </ItemDescription>
+              </ItemContent>
+            </Item>
+            <ItemSeparator />
+            <Item>
+              <ItemMedia variant="icon">
+                <Users />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>Project Group</ItemTitle>
+                <ItemDescription>
+                  {user.groupName ||
+                    (user.role === "STUDENT"
+                      ? "No group assigned yet"
+                      : "N/A")}
+                </ItemDescription>
+              </ItemContent>
+            </Item>
+          </ItemGroup>
         </CardContent>
       </Card>
     </div>

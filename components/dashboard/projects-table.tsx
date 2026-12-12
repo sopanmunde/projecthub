@@ -2,27 +2,18 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowUpDown,
   CheckCircle2,
   Eye,
   FileText,
-  Loader2,
+  Lock,
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardContent,
@@ -30,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Dialog,
   DialogContent,
@@ -38,8 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
@@ -48,65 +39,75 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmationDialog } from "@/components/dashboard/shared/confirmation-dialog";
+import { EmptyState } from "@/components/dashboard/shared/empty-state";
+import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { apiFetch, type ProjectDto } from "@/lib/backend-client";
-import type { UserRole } from "@/lib/rbac";
-
-const STATUS_STYLE: Record<string, { label: string; className: string }> = {
-  DRAFT: { label: "Draft", className: "bg-muted text-muted-foreground" },
-  SUBMITTED: { label: "Submitted", className: "bg-blue-500/15 text-blue-600 dark:text-blue-400" },
-  UNDER_GUIDE_REVIEW: { label: "Guide Review", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
-  CHANGES_REQUESTED: { label: "Changes Requested", className: "bg-rose-500/15 text-rose-600 dark:text-rose-400" },
-  HOD_REVIEW: { label: "HOD Review", className: "bg-violet-500/15 text-violet-600 dark:text-violet-400" },
-  APPROVED: { label: "Approved", className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
-  IN_PROGRESS: { label: "In Progress", className: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400" },
-  REVIEW_SCHEDULED: { label: "Review Scheduled", className: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" },
-  EVALUATED: { label: "Evaluated", className: "bg-teal-500/15 text-teal-600 dark:text-teal-400" },
-  LOCKED: { label: "Locked", className: "bg-orange-500/15 text-orange-600 dark:text-orange-400" },
-  PUBLISHED: { label: "Published", className: "bg-green-500/15 text-green-600 dark:text-green-400" },
-  CLOSED: { label: "Closed", className: "bg-slate-500/15 text-slate-600 dark:text-slate-400" },
-};
+import { hasAnyRole, type UserRole } from "@/lib/rbac";
 
 interface ProjectsTableProps {
   projects: ProjectDto[];
-  role: UserRole;
+  roles: UserRole[];
   onRefresh: () => void | Promise<void>;
 }
 
-export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps) {
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [search, setSearch] = useState("");
+interface ReviewOption {
+  value: string;
+  label: string;
+}
+
+export function ProjectsTable({
+  projects,
+  roles,
+  onRefresh,
+}: ProjectsTableProps) {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   const [selectedProject, setSelectedProject] = useState<ProjectDto | null>(null);
   const [reviewTarget, setReviewTarget] = useState<ProjectDto | null>(null);
+  const [lockTarget, setLockTarget] = useState<ProjectDto | null>(null);
   const [reviewStatus, setReviewStatus] = useState<string>("APPROVED");
   const [reviewNotes, setReviewNotes] = useState("");
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [lockingId, setLockingId] = useState<string | null>(null);
   const [savingReview, setSavingReview] = useState(false);
 
-  const canReview = role === "FACULTY" || role === "PRINCIPAL" || role === "ADMIN";
-  const canSubmit = role === "STUDENT" || role === "ADMIN";
+  const canSubmit = hasAnyRole(roles, ["STUDENT"]);
+  const isHod = hasAnyRole(roles, ["HOD"]);
+  const isFaculty = hasAnyRole(roles, ["FACULTY"]);
+  const isPrincipal = hasAnyRole(roles, ["PRINCIPAL"]);
+
+  function getReviewOptions(project: ProjectDto): ReviewOption[] {
+    if (isHod && project.status === "HOD_REVIEW") {
+      return [
+        { value: "APPROVED", label: "Approve" },
+        { value: "CHANGES_REQUESTED", label: "Request Changes" },
+      ];
+    }
+    if (
+      isFaculty &&
+      (project.status === "SUBMITTED" || project.status === "UNDER_GUIDE_REVIEW")
+    ) {
+      return [
+        { value: "UNDER_GUIDE_REVIEW", label: "Under Guide Review" },
+        { value: "CHANGES_REQUESTED", label: "Request Changes" },
+        { value: "HOD_REVIEW", label: "Send to HOD" },
+      ];
+    }
+    if (isPrincipal && project.status === "LOCKED") {
+      return [{ value: "PUBLISHED", label: "Publish" }];
+    }
+    return [];
+  }
+
+  const activeReviewOptions = reviewTarget ? getReviewOptions(reviewTarget) : [];
 
   const filteredData = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return projects.filter((project) => {
-      const matchesStatus = statusFilter === "ALL" || project.status === statusFilter;
-      const matchesQuery =
-        !q ||
-        project.title.toLowerCase().includes(q) ||
-        (project.group_name ?? "").toLowerCase().includes(q);
-      return matchesStatus && matchesQuery;
-    });
-  }, [projects, search, statusFilter]);
+    if (statusFilter === "ALL") return projects;
+    return projects.filter((project) => project.status === statusFilter);
+  }, [projects, statusFilter]);
 
   async function handleSubmitProject(projectId: string) {
     setSubmittingId(projectId);
@@ -115,9 +116,26 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
       toast.success("Project proposal submitted for review.");
       await onRefresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit project.");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to submit project."
+      );
     } finally {
       setSubmittingId(null);
+    }
+  }
+
+  async function handleLockProject(projectId: string) {
+    setLockingId(projectId);
+    try {
+      await apiFetch(`/projects/${projectId}/lock`, { method: "POST" });
+      toast.success("Project locked and ready for publication.");
+      await onRefresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to lock project."
+      );
+    } finally {
+      setLockingId(null);
     }
   }
 
@@ -127,14 +145,19 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
     try {
       await apiFetch(`/projects/${reviewTarget.id}/review`, {
         method: "POST",
-        body: JSON.stringify({ status: reviewStatus, review_notes: reviewNotes }),
+        body: JSON.stringify({
+          status: reviewStatus,
+          review_notes: reviewNotes,
+        }),
       });
-      toast.success(`Project marked as ${(STATUS_STYLE[reviewStatus]?.label ?? reviewStatus)}.`);
+      toast.success(`Project marked as ${reviewStatus.replace(/_/g, " ")}.`);
       setReviewTarget(null);
       setReviewNotes("");
       await onRefresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save review.");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to save review."
+      );
     } finally {
       setSavingReview(false);
     }
@@ -156,8 +179,8 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
       ),
       cell: ({ row }) => (
         <div className="max-w-[280px]">
-          <div className="font-medium truncate">{row.original.title}</div>
-          <div className="text-xs text-muted-foreground truncate">
+          <div className="truncate font-medium">{row.original.title}</div>
+          <div className="truncate text-xs text-muted-foreground">
             {row.original.domain || "No domain"}
           </div>
         </div>
@@ -167,27 +190,24 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
       accessorKey: "group_name",
       header: "Group",
       cell: ({ row }) => (
-        <span className="text-sm font-medium">{row.original.group_name ?? "—"}</span>
+        <span className="text-sm font-medium">
+          {row.original.group_name ?? "—"}
+        </span>
       ),
     },
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => {
-        const badge = STATUS_STYLE[row.original.status];
-        return (
-          <Badge variant="secondary" className={badge.className}>
-            {badge.label}
-          </Badge>
-        );
-      },
+      cell: ({ row }) => <StatusBadge status={row.original.status} />,
     },
     {
-      accessorKey: "reviewer_name",
-      header: "Reviewer",
-      cell: () => (
+      accessorKey: "updated_at",
+      header: "Updated",
+      cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
-          {"—"}
+          {row.original.updated_at
+            ? new Date(row.original.updated_at).toLocaleDateString()
+            : "—"}
         </span>
       ),
     },
@@ -196,201 +216,175 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
       header: () => <div className="text-right">Actions</div>,
       cell: ({ row }) => {
         const proj = row.original;
+        const options = getReviewOptions(proj);
         return (
           <div className="flex justify-end gap-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedProject(proj)}
-              title="Inspect abstract & AI report"
-            >
-              <Eye className="size-4" />
-            </Button>
-            {canSubmit &&
-              (proj.status === "DRAFT" || proj.status === "CHANGES_REQUESTED") && (
+            <ButtonGroup>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5"
+                onClick={() => setSelectedProject(proj)}
+                title="Inspect abstract & status"
+              >
+                <Eye className="size-3.5" />
+              </Button>
+              {canSubmit &&
+                (proj.status === "DRAFT" ||
+                  proj.status === "CHANGES_REQUESTED") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    disabled={submittingId === proj.id}
+                    onClick={() => handleSubmitProject(proj.id)}
+                  >
+                    {submittingId === proj.id ? (
+                      <Spinner className="mr-1 size-3.5" />
+                    ) : (
+                      <Send className="mr-1 size-3.5" />
+                    )}
+                    Submit
+                  </Button>
+                )}
+              {options.length > 0 && (
+                <Button
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={() => {
+                    setReviewTarget(proj);
+                    setReviewStatus(options[0].value);
+                    setReviewNotes("");
+                  }}
+                >
+                  <CheckCircle2 className="mr-1 size-3.5" />
+                  Review
+                </Button>
+              )}
+              {isHod && proj.status === "APPROVED" && (
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={submittingId === proj.id}
-                  onClick={() => handleSubmitProject(proj.id)}
+                  className="h-8 text-xs"
+                  disabled={lockingId === proj.id}
+                  onClick={() => setLockTarget(proj)}
                 >
-                  {submittingId === proj.id ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                  {lockingId === proj.id ? (
+                    <Spinner className="mr-1 size-3.5" />
                   ) : (
-                    <Send className="mr-1 size-3.5" />
+                    <Lock className="mr-1 size-3.5" />
                   )}
-                  Submit
+                  Lock
                 </Button>
               )}
-            {canReview && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  setReviewTarget(proj);
-                  setReviewStatus(proj.status || "APPROVED");
-                  setReviewNotes("");
-                }}
-              >
-                <CheckCircle2 className="mr-1 size-3.5" />
-                Review
-              </Button>
-            )}
+            </ButtonGroup>
           </div>
         );
       },
     },
   ];
 
-  const table = useReactTable({
-    data: filteredData,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-  });
-
   return (
     <Card className="shadow-xs">
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <FileText className="size-4 text-primary" />
-            Project Proposals & Review Ledger
-          </CardTitle>
-          <CardDescription>
-            Filter, inspect AI originality reports, submit drafts, and approve proposals
-          </CardDescription>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            placeholder="Search title or group..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-52"
-          />
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-9 w-40">
-              <SelectValue placeholder="Filter status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All statuses</SelectItem>
-              <SelectItem value="DRAFT">Draft</SelectItem>
-              <SelectItem value="SUBMITTED">Submitted</SelectItem>
-              <SelectItem value="UNDER_REVIEW">Under Review</SelectItem>
-              <SelectItem value="APPROVED">Approved</SelectItem>
-              <SelectItem value="REVISION_REQUESTED">Revision Requested</SelectItem>
-            </SelectContent>
-          </Select>
-          {role === "STUDENT" && (
-            <Button size="sm" asChild>
-              <Link href="/appform">Manage in Form</Link>
-            </Button>
-          )}
-        </div>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base font-semibold">
+          <FileText className="size-4 text-primary" />
+          Project Proposals &amp; Review Ledger
+        </CardTitle>
+        <CardDescription>
+          Filter, inspect abstracts, submit drafts, and approve proposals
+        </CardDescription>
       </CardHeader>
 
       <CardContent>
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                    No matching project proposals found.
-                  </TableCell>
-                </TableRow>
+        <DataTable
+          columns={columns}
+          data={filteredData}
+          enableGlobalSearch
+          searchPlaceholder="Search title, domain, or group..."
+          pageSize={10}
+          emptyState={
+            <EmptyState
+              title="No matching project proposals found"
+              icon={FileText}
+              compact
+            />
+          }
+          toolbar={
+            <>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-9 w-44 text-xs">
+                  <SelectValue placeholder="Filter status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All statuses</SelectItem>
+                  <SelectItem value="DRAFT">Draft</SelectItem>
+                  <SelectItem value="SUBMITTED">Submitted</SelectItem>
+                  <SelectItem value="UNDER_GUIDE_REVIEW">
+                    Under Guide Review
+                  </SelectItem>
+                  <SelectItem value="CHANGES_REQUESTED">
+                    Changes Requested
+                  </SelectItem>
+                  <SelectItem value="HOD_REVIEW">HOD Review</SelectItem>
+                  <SelectItem value="APPROVED">Approved</SelectItem>
+                  <SelectItem value="LOCKED">Locked</SelectItem>
+                  <SelectItem value="PUBLISHED">Published</SelectItem>
+                </SelectContent>
+              </Select>
+              {canSubmit && (
+                <Button size="sm" asChild>
+                  <Link href="/appform">Manage in Form</Link>
+                </Button>
               )}
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            Showing {table.getRowModel().rows.length} of {filteredData.length} proposals
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+            </>
+          }
+        />
       </CardContent>
 
-      <Dialog open={Boolean(selectedProject)} onOpenChange={(open) => !open && setSelectedProject(null)}>
+      <Dialog
+        open={Boolean(selectedProject)}
+        onOpenChange={(open) => !open && setSelectedProject(null)}
+      >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{selectedProject?.title}</DialogTitle>
             <DialogDescription>
-              Group: {selectedProject?.group_name ?? "—"} · Document:{" "}
+              Group: {selectedProject?.group_name ?? "—"} · Domain:{" "}
               {selectedProject?.domain ?? "—"}
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[60vh] pr-4">
             <div className="space-y-4 text-sm">
               <div>
-                <h4 className="font-semibold mb-1">Submitted Abstract</h4>
-                <p className="text-muted-foreground whitespace-pre-wrap rounded-md border p-3 bg-muted/20">
+                <h4 className="mb-1 font-semibold">Submitted Abstract</h4>
+                <p className="whitespace-pre-wrap rounded-md border bg-muted/20 p-3 text-muted-foreground">
                   {selectedProject?.abstract}
                 </p>
               </div>
-              <div>
-                <h4 className="font-semibold mb-1">Status</h4>
-                <p className="text-muted-foreground">{selectedProject?.status}</p>
+              <div className="flex items-center gap-2">
+                <h4 className="font-semibold">Status:</h4>
+                {selectedProject && (
+                  <StatusBadge status={selectedProject.status} />
+                )}
               </div>
             </div>
           </ScrollArea>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(reviewTarget)} onOpenChange={(open) => !open && setReviewTarget(null)}>
+      <Dialog
+        open={Boolean(reviewTarget)}
+        onOpenChange={(open) => !open && setReviewTarget(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Review Proposal</DialogTitle>
             <DialogDescription>{reviewTarget?.title}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Decision Status</Label>
+          <FieldGroup className="gap-4">
+            <Field>
+              <FieldLabel>Decision Status</FieldLabel>
               <Select
                 value={reviewStatus}
                 onValueChange={(val) => setReviewStatus(val)}
@@ -399,17 +393,16 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="UNDER_GUIDE_REVIEW">Under Guide Review</SelectItem>
-                  <SelectItem value="CHANGES_REQUESTED">Request Changes</SelectItem>
-                  <SelectItem value="HOD_REVIEW">Send to HOD</SelectItem>
-                  <SelectItem value="APPROVED">Approve</SelectItem>
-                  <SelectItem value="LOCKED">Lock</SelectItem>
-                  <SelectItem value="PUBLISHED">Publish</SelectItem>
+                  {activeReviewOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="review-notes">Reviewer Notes</Label>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="review-notes">Reviewer Notes</FieldLabel>
               <Textarea
                 id="review-notes"
                 placeholder="Provide feedback or approval comments for the student group..."
@@ -417,19 +410,33 @@ export function ProjectsTable({ projects, role, onRefresh }: ProjectsTableProps)
                 onChange={(e) => setReviewNotes(e.target.value)}
                 rows={4}
               />
-            </div>
-          </div>
+            </Field>
+          </FieldGroup>
           <DialogFooter>
             <Button variant="outline" onClick={() => setReviewTarget(null)}>
               Cancel
             </Button>
             <Button onClick={handleReviewSave} disabled={savingReview}>
-              {savingReview && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {savingReview && <Spinner className="mr-2 size-4" />}
               Save Verdict
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmationDialog
+        open={Boolean(lockTarget)}
+        onOpenChange={(open) => !open && setLockTarget(null)}
+        title="Lock Approved Proposal?"
+        description={`Locking "${lockTarget?.title}" freezes the proposal for Principal publication.`}
+        confirmLabel="Lock Proposal"
+        loading={Boolean(lockingId)}
+        onConfirm={async () => {
+          if (lockTarget) {
+            await handleLockProject(lockTarget.id);
+          }
+        }}
+      />
     </Card>
   );
 }

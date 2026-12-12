@@ -11,7 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import get_role_names, record_audit, require_roles, serialize_user
+from app.deps import (
+    assert_department_scope,
+    get_role_names,
+    get_scoped_department_ids,
+    record_audit,
+    require_permission,
+    serialize_user,
+)
 from app.models import AcademicYear, AuditLog, Batch, Department, Role, StudentProfile, User, UserRoleAssignment, UserStatus
 from app.schemas import (
     AcademicYearCreateRequest,
@@ -31,10 +38,23 @@ from app.security import hash_password
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-def _assign_role(db: Session, user: User, role_name: str, department_id=None, *, primary: bool = True) -> None:
+def _get_role_or_400(db: Session, role_name: str) -> Role:
     role = db.scalar(select(Role).where(Role.name == role_name))
     if not role:
         raise HTTPException(status_code=400, detail=f"Role {role_name} not found.")
+    return role
+
+
+def _assign_role(db: Session, user: User, role_name: str, department_id=None, *, primary: bool = True) -> None:
+    role = _get_role_or_400(db, role_name)
+    if primary:
+        for assignment in db.scalars(
+            select(UserRoleAssignment).where(
+                UserRoleAssignment.user_id == user.id,
+                UserRoleAssignment.is_primary.is_(True),
+            )
+        ).all():
+            assignment.is_primary = False
     existing = db.scalar(
         select(UserRoleAssignment).where(
             UserRoleAssignment.user_id == user.id,
@@ -56,18 +76,19 @@ def list_users(
     department_id: uuid.UUID | None = None,
     limit: int = 50,
     offset: int = 0,
-    current_user: User = Depends(require_roles("ADMIN", "PRINCIPAL", "HOD", "COORDINATOR")),
+    current_user: User = Depends(require_permission("users.read")),
     db: Session = Depends(get_db),
 ) -> list[UserPublic]:
-    stmt = select(User).order_by(User.created_at.desc())
-    users = db.scalars(stmt).all()
+    scoped_ids = get_scoped_department_ids(db, current_user)
+    if department_id is not None and scoped_ids is not None:
+        assert_department_scope(db, current_user, department_id)
+
+    users = list(db.scalars(select(User).order_by(User.created_at.desc())).all())
+    if scoped_ids is not None:
+        users = [u for u in users if u.department_id in scoped_ids]
+    if department_id is not None:
+        users = [u for u in users if u.department_id == department_id]
     result = [serialize_user(db, u) for u in users]
-    # dept scope for HOD/Coordinator
-    if not any(r in get_role_names(db, current_user) for r in ["ADMIN", "PRINCIPAL"]):
-        scoped_dept = str(current_user.department_id) if current_user.department_id else None
-        result = [u for u in result if (u.department_id == scoped_dept)]
-    elif department_id:
-        result = [u for u in result if u.department_id == str(department_id)]
     if role:
         result = [u for u in result if role in u.roles]
     if status_filter:
@@ -83,12 +104,13 @@ def list_users(
 @router.post("/users", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 def create_user(
     payload: AdminCreateUserRequest,
-    current_user: User = Depends(require_roles("ADMIN")),
+    current_user: User = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ) -> UserPublic:
     normalized_email = payload.email.lower().strip()
     if db.scalar(select(User).where(User.email == normalized_email)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+    _get_role_or_400(db, payload.role)
 
     try:
         status_enum = UserStatus(payload.status)
@@ -106,7 +128,7 @@ def create_user(
     )
     db.add(user)
     db.flush()
-    _assign_role(db, user, payload.role, payload.department_id, primary=payload.is_primary)
+    _assign_role(db, user, payload.role, payload.department_id, primary=True)
     if payload.roll_number and payload.role == "STUDENT":
         db.add(StudentProfile(user_id=user.id, roll_number=payload.roll_number.strip(), department_id=payload.department_id))
 
@@ -128,7 +150,7 @@ def create_user(
 @router.post("/users/bulk-import", response_model=list[UserPublic])
 def bulk_import_users(
     payload: BulkUserImportRequest,
-    current_user: User = Depends(require_roles("ADMIN")),
+    current_user: User = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ) -> list[UserPublic]:
     reader = csv.DictReader(io.StringIO(payload.csv_text))
@@ -144,12 +166,17 @@ def bulk_import_users(
         if db.scalar(select(User).where(User.email == email)):
             continue
         role = (row.get("role") or "STUDENT").strip().upper()
+        _get_role_or_400(db, role)
         status_value = (row.get("status") or ("ACTIVE" if role == "STUDENT" else "PENDING")).strip().upper()
+        try:
+            status_enum = UserStatus(status_value)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid status for {email}.")
         user = User(
             email=email,
             full_name=(row.get("full_name") or email.split("@")[0]).strip(),
             password_hash=hash_password((row.get("password") or "Password123!").strip()),
-            status=UserStatus(status_value),
+            status=status_enum,
             is_email_verified=True,
         )
         db.add(user)
@@ -179,7 +206,7 @@ def bulk_import_users(
 def update_user(
     user_id: uuid.UUID,
     payload: AdminUpdateUserRequest,
-    current_user: User = Depends(require_roles("ADMIN")),
+    current_user: User = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ) -> UserPublic:
     target_user = db.get(User, user_id)
@@ -228,7 +255,7 @@ def list_departments(
     q: str | None = None,
     limit: int = 100,
     offset: int = 0,
-    current_user: User = Depends(require_roles("ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY", "STUDENT")),
+    current_user: User = Depends(require_permission("departments.read")),
     db: Session = Depends(get_db),
 ) -> list[DepartmentPublic]:
     stmt = select(Department).order_by(Department.name.asc())
@@ -242,7 +269,7 @@ def list_departments(
 @router.post("/departments", response_model=DepartmentPublic, status_code=status.HTTP_201_CREATED)
 def create_department(
     payload: DepartmentCreateRequest,
-    current_user: User = Depends(require_roles("ADMIN")),
+    current_user: User = Depends(require_permission("departments.manage")),
     db: Session = Depends(get_db),
 ) -> DepartmentPublic:
     existing = db.scalar(select(Department).where((Department.name == payload.name.strip()) | (Department.code == payload.code.strip().upper())))
@@ -262,7 +289,7 @@ def list_academic_years(
     q: str | None = None,
     limit: int = 100,
     offset: int = 0,
-    current_user: User = Depends(require_roles("ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY", "STUDENT")),
+    current_user: User = Depends(require_permission("academic_years.read")),
     db: Session = Depends(get_db),
 ) -> list[AcademicYearPublic]:
     items = list(db.scalars(select(AcademicYear).order_by(AcademicYear.name.desc())).all())
@@ -275,7 +302,7 @@ def list_academic_years(
 @router.post("/academic-years", response_model=AcademicYearPublic, status_code=status.HTTP_201_CREATED)
 def create_academic_year(
     payload: AcademicYearCreateRequest,
-    current_user: User = Depends(require_roles("ADMIN")),
+    current_user: User = Depends(require_permission("academic_years.manage")),
     db: Session = Depends(get_db),
 ) -> AcademicYearPublic:
     existing = db.scalar(select(AcademicYear).where(AcademicYear.name == payload.name.strip()))
@@ -297,10 +324,16 @@ def list_batches(
     q: str | None = None,
     limit: int = 100,
     offset: int = 0,
-    current_user: User = Depends(require_roles("ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY", "STUDENT")),
+    current_user: User = Depends(require_permission("batches.read")),
     db: Session = Depends(get_db),
 ) -> list[BatchPublic]:
+    scoped_ids = get_scoped_department_ids(db, current_user)
+    if department_id is not None and scoped_ids is not None:
+        assert_department_scope(db, current_user, department_id)
+
     stmt = select(Batch).order_by(Batch.created_at.desc())
+    if scoped_ids is not None:
+        stmt = stmt.where(Batch.department_id.in_(scoped_ids))
     if department_id:
         stmt = stmt.where(Batch.department_id == department_id)
     if academic_year_id:
@@ -308,11 +341,6 @@ def list_batches(
     items = list(db.scalars(stmt).all())
     if q:
         ql=q.lower(); items=[i for i in items if ql in i.name.lower()]
-    # dept scope for HOD/Coordinator
-    if not any(r in get_role_names(db, current_user) for r in ["ADMIN","PRINCIPAL"]):
-        scoped = current_user.department_id
-        if scoped:
-            items=[i for i in items if i.department_id == scoped]
     limit=min(max(limit,1),200); offset=max(offset,0)
     return [BatchPublic.model_validate(i) for i in items[offset:offset+limit]]
 
@@ -320,7 +348,7 @@ def list_batches(
 @router.post("/batches", response_model=BatchPublic, status_code=status.HTTP_201_CREATED)
 def create_batch(
     payload: BatchCreateRequest,
-    current_user: User = Depends(require_roles("ADMIN")),
+    current_user: User = Depends(require_permission("batches.manage")),
     db: Session = Depends(get_db),
 ) -> BatchPublic:
     if not db.get(Department, payload.department_id):
@@ -353,7 +381,7 @@ def create_batch(
 @router.get("/audit-logs", response_model=list[AuditLogPublic])
 def list_audit_logs(
     limit: int = 50,
-    current_user: User = Depends(require_roles("ADMIN", "PRINCIPAL", "HOD")),
+    current_user: User = Depends(require_permission("audit.read")),
     db: Session = Depends(get_db),
 ) -> list[AuditLogPublic]:
     capped_limit = min(max(limit, 1), 200)

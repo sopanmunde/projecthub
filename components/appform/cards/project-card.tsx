@@ -1,16 +1,43 @@
-
 "use client";
+
 import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { FileText, Lightbulb, Trash2, CheckCircle, AlertTriangle, Edit, Paperclip, ExternalLink } from "lucide-react";
-import type { Project } from "@/types";
-import { Badge } from "@/components/ui/badge";
-import { AddProjectForm, type ProjectFormValues } from "@/components/appform/forms/add-project-form";
+import {
+  AlertTriangle,
+  CheckCircle,
+  Edit,
+  ExternalLink,
+  FileText,
+  Lightbulb,
+  Paperclip,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
 import type { PlagiarismCheckAndAbstractImproverOutput } from "@/ai/flows/plagiarism-check-and-abstract-improver";
-import { useToast } from "@/hooks/use-toast";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  AddProjectForm,
+  type ProjectFormValues,
+} from "@/components/appform/forms/add-project-form";
+import { ConfirmationDialogTrigger } from "@/components/dashboard/shared/confirmation-dialog";
+import { StatusBadge } from "@/components/dashboard/shared/status-badge";
+import type { Project } from "@/types";
 
 interface ProjectCardProps {
   project: Project;
@@ -18,19 +45,28 @@ interface ProjectCardProps {
   onUpdate: (id: string, data: Omit<Project, "id">) => void;
 }
 
-export function ProjectCard({ project, onRemove, onUpdate }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  onRemove,
+  onUpdate,
+}: ProjectCardProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const { toast } = useToast();
 
   const handleEditSubmit = (
-    formData: ProjectFormValues & Partial<PlagiarismCheckAndAbstractImproverOutput> & { uploadedFileName?: string | null }
+    formData: ProjectFormValues &
+      Partial<PlagiarismCheckAndAbstractImproverOutput> & {
+        uploadedFileName?: string | null;
+      }
   ) => {
     const updatedProjectData: Omit<Project, "id"> = {
       title: formData.title,
       abstract: formData.abstract,
       originalityReport: formData.originalityReport || project.originalityReport,
       improvedAbstract: formData.improvedAbstract || project.improvedAbstract,
-      uploadedFileName: formData.uploadedFileName === null ? undefined : (formData.uploadedFileName || project.uploadedFileName),
+      uploadedFileName:
+        formData.uploadedFileName === null
+          ? undefined
+          : formData.uploadedFileName || project.uploadedFileName,
     };
     onUpdate(project.id, updatedProjectData);
     setIsEditing(false);
@@ -38,9 +74,11 @@ export function ProjectCard({ project, onRemove, onUpdate }: ProjectCardProps) {
 
   if (isEditing) {
     return (
-      <Card className="shadow-md border-primary border-2">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-medium">Editing: {project.title}</CardTitle>
+      <Card className="border-2 border-primary shadow-md">
+        <CardHeader>
+          <CardTitle className="text-lg font-medium">
+            Editing: {project.title}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AddProjectForm
@@ -61,92 +99,115 @@ export function ProjectCard({ project, onRemove, onUpdate }: ProjectCardProps) {
   }
 
   return (
-    <Card className="shadow-sm hover:shadow-md transition-shadow">
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
-        <div>
-          <CardTitle className="text-lg font-medium flex items-center">
-            <FileText className="mr-2 h-5 w-5 text-primary" />
-            {project.title}
-          </CardTitle>
-          <CardDescription className="mt-1 text-xs">Project Overview</CardDescription>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => setIsEditing(true)} aria-label="Edit project">
-            <Edit className="h-4 w-4 text-blue-600" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => onRemove(project.id)} aria-label="Remove project">
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
+    <Card className="gap-4 py-5 shadow-xs transition-shadow hover:shadow-md">
+      <CardHeader className="px-5">
+        <CardTitle className="flex items-center gap-2 text-lg font-medium">
+          <FileText className="h-5 w-5 shrink-0 text-primary" />
+          <span className="truncate">{project.title}</span>
+        </CardTitle>
+        <CardDescription className="flex items-center gap-2 text-xs">
+          <span>Project Overview</span>
+          {project.status && <StatusBadge status={String(project.status)} />}
+        </CardDescription>
+        <CardAction>
+          <ButtonGroup>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setIsEditing(true)}
+              aria-label="Edit project"
+            >
+              <Edit className="size-3.5 text-primary" />
+            </Button>
+            <ConfirmationDialogTrigger
+              title="Remove Project Proposal?"
+              description={`Delete "${project.title}" from your group's proposals?`}
+              confirmLabel="Delete"
+              destructive
+              onConfirm={() => onRemove(project.id)}
+            >
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Remove project"
+              >
+                <Trash2 className="size-3.5 text-destructive" />
+              </Button>
+            </ConfirmationDialogTrigger>
+          </ButtonGroup>
+        </CardAction>
       </CardHeader>
-      <CardContent className="space-y-4 pt-4">
+
+      <CardContent className="space-y-4 px-5">
         {project.uploadedFileName && (
           <div className="flex items-center text-xs text-muted-foreground">
             <Paperclip className="mr-2 h-3 w-3" />
             <span>Attached file:</span>
             <a
-              href="#" // Placeholder: In a real system, this would be a URL to the file.
+              href="#"
               onClick={(e) => {
                 e.preventDefault();
-                toast({
-                  title: "File Preview",
-                  description: `Displaying '${project.uploadedFileName}'. Actual file viewing/download would require further implementation.`,
-                  variant: "default",
-                });
+                toast.info(
+                  `Attached file: "${project.uploadedFileName}".`
+                );
               }}
-              className="font-medium ml-1 text-primary hover:underline flex items-center cursor-pointer"
+              className="ml-1 flex cursor-pointer items-center font-medium text-primary hover:underline"
             >
               {project.uploadedFileName}
               <ExternalLink className="ml-1 h-3 w-3" />
             </a>
           </div>
         )}
+
         <div>
-          <h3 className="text-base font-semibold mb-1 flex items-center text-foreground">
-            <Lightbulb className="mr-2 h-4 w-4 text-primary" />
+          <h3 className="mb-1 flex items-center text-sm font-semibold text-foreground">
+            <Lightbulb className="mr-1.5 h-4 w-4 text-primary" />
             Abstract
           </h3>
-          <ScrollArea className="h-40 rounded-md border p-3 bg-secondary/5">
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+          <ScrollArea className="h-40 rounded-md border bg-secondary/5 p-3">
+            <p className="whitespace-pre-wrap text-sm text-muted-foreground">
               {project.abstract}
             </p>
           </ScrollArea>
         </div>
 
         {(project.originalityReport || project.improvedAbstract) && (
-          <div>
-            <Accordion type="single" collapsible className="w-full">
-              <AccordionItem value="ai-analysis">
-                <AccordionTrigger className="text-sm py-2">
-                  <div className="flex items-center">
-                    AI Analysis Results <Badge variant="outline" className="ml-2 bg-accent/80 text-accent-foreground">View</Badge>
+          <Accordion type="single" collapsible className="w-full">
+            <AccordionItem value="ai-analysis">
+              <AccordionTrigger className="py-2 text-sm">
+                <div className="flex items-center">
+                  AI Analysis Results
+                  <Badge variant="outline" className="ml-2">
+                    View
+                  </Badge>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="space-y-3 rounded-md bg-secondary/20 p-2">
+                {project.originalityReport && (
+                  <div>
+                    <h4 className="mb-1 flex items-center text-xs font-semibold">
+                      <AlertTriangle className="mr-1 h-3 w-3 text-amber-500" />
+                      Originality Report
+                    </h4>
+                    <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-xs text-muted-foreground">
+                      {project.originalityReport}
+                    </p>
                   </div>
-                </AccordionTrigger>
-                <AccordionContent className="space-y-3 p-2 bg-secondary/20 rounded-md">
-                  {project.originalityReport && (
-                    <div>
-                      <h4 className="font-semibold text-xs flex items-center mb-1">
-                        <AlertTriangle className="mr-1 h-3 w-3 text-yellow-500" /> Originality Report
-                      </h4>
-                      <p className="text-xs text-muted-foreground whitespace-pre-wrap max-h-32 overflow-y-auto">
-                        {project.originalityReport}
-                      </p>
-                    </div>
-                  )}
-                  {project.improvedAbstract && (
-                    <div>
-                      <h4 className="font-semibold text-xs flex items-center mb-1">
-                        <CheckCircle className="mr-1 h-3 w-3 text-green-500" /> Improved Abstract
-                      </h4>
-                      <p className="text-xs text-muted-foreground whitespace-pre-wrap max-h-32 overflow-y-auto">
-                        {project.improvedAbstract}
-                      </p>
-                    </div>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
+                )}
+                {project.improvedAbstract && (
+                  <div>
+                    <h4 className="mb-1 flex items-center text-xs font-semibold">
+                      <CheckCircle className="mr-1 h-3 w-3 text-emerald-500" />
+                      Improved Abstract
+                    </h4>
+                    <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-xs text-muted-foreground">
+                      {project.improvedAbstract}
+                    </p>
+                  </div>
+                )}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         )}
       </CardContent>
     </Card>

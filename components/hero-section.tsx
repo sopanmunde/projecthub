@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 export default function HeroSection() {
   return (
     <main>
-      <section className="overflow-hidden bg-white dark:bg-transparent">
+      <section className="overflow-hidden bg-background">
         <div className="relative mx-auto max-w-5xl px-6 py-20 lg:py-24">
           <div className="relative z-10 mx-auto max-w-2xl text-center">
             <Badge variant="outline" className="mb-4 px-3 py-1 text-xs">
@@ -46,11 +46,11 @@ export default function HeroSection() {
                 />
                 <div
                   aria-hidden
-                  className="bg-linear-to-r from-background to-background z-1 absolute -inset-16 bg-white/50 via-transparent sm:-inset-32 dark:bg-transparent"
+                  className="bg-linear-to-r from-background to-background z-1 absolute -inset-16 bg-background/50 via-transparent sm:-inset-32 dark:bg-transparent"
                 />
                 <div
                   aria-hidden
-                  className="absolute -inset-16 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:24px_24px] [--color-border:var(--color-zinc-400)] sm:-inset-32 dark:[--color-border:color-mix(in_oklab,var(--color-white)_20%,transparent)]"
+                  className="absolute -inset-16 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:24px_24px] [--color-border:var(--border-strong)] sm:-inset-32"
                 />
                 <div
                   aria-hidden

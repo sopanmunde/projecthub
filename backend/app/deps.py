@@ -25,6 +25,7 @@ from app.models import (
     UserRoleAssignment,
     UserStatus,
 )
+from app.rbac import GLOBAL_SCOPE_ROLES
 from app.schemas import GroupMemberPublic, GroupPublic, GuideAllocationPublic, ProjectPublic, UserPublic
 from app.security import decode_access_token
 
@@ -83,9 +84,22 @@ def user_has_permission(db: Session, user: User, permission_code: str) -> bool:
     return db.scalar(stmt) is not None
 
 
-def get_user_department_ids(db: Session, user: User) -> list[uuid.UUID]:
+def get_user_department_ids(db: Session, user: User) -> set[uuid.UUID]:
     roles = get_user_roles(db, user.id)
-    return [r.department_id for r in roles if r.department_id is not None]
+    return {r.department_id for r in roles if r.department_id is not None}
+
+
+def get_scoped_department_ids(db: Session, user: User) -> set[uuid.UUID] | None:
+    if user_has_role(db, user, *GLOBAL_SCOPE_ROLES):
+        return None
+    return get_user_department_ids(db, user)
+
+
+def in_department_scope(db: Session, user: User, department_id: uuid.UUID | None) -> bool:
+    scoped = get_scoped_department_ids(db, user)
+    if scoped is None:
+        return True
+    return department_id is not None and department_id in scoped
 
 
 def get_user_primary_group(db: Session, user: User) -> Group | None:
@@ -228,13 +242,9 @@ def require_permission(permission_code: str) -> Callable[..., User]:
 
 
 def assert_department_scope(db: Session, user: User, department_id: uuid.UUID | None) -> None:
-    if user_has_role(db, user, "ADMIN", "PRINCIPAL"):
+    if in_department_scope(db, user, department_id):
         return
-    if department_id is None:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Department scope is required.")
-    allowed = get_user_department_ids(db, user)
-    if department_id not in allowed:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this department.")
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this department.")
 
 
 def user_belongs_to_group(user: User, group: Group) -> bool:

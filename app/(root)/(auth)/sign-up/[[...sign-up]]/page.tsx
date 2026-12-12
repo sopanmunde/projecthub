@@ -1,10 +1,17 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { AlertCircle, CheckCircle2, Loader2, ShieldPlus, Users } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ShieldPlus,
+  Users,
+} from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +22,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -24,34 +38,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const COLLEGES = [
-  "PES College of Engineering, Chhatrapati Sambhajinagar",
-  "Govt. College of Engineering, Chhatrapati Sambhajinagar",
-  "PES College of Polytechnic, Chhatrapati Sambhajinagar",
-];
-
-const DEPARTMENTS = [
-  "Computer Science & Engineering",
-  "Artificial Intelligence",
-  "Data Science",
-  "Electronics & Computer Science",
-  "Mechanical Engineering",
-  "Civil Engineering",
-  "Electrical Engineering",
-];
+import { apiFetch, type DepartmentDto } from "@/lib/backend-client";
 
 function SignUpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "staff" ? "staff" : "student";
-  const initialStaffRole = searchParams.get("role") === "PRINCIPAL" ? "PRINCIPAL" : "FACULTY";
+  const initialStaffRole =
+    searchParams.get("role") === "PRINCIPAL" ? "PRINCIPAL" : "FACULTY";
 
   const [activeTab, setActiveTab] = useState<"student" | "staff">(initialTab);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingSuccess, setPendingSuccess] = useState<string | null>(null);
+  const [departments, setDepartments] = useState<DepartmentDto[]>([]);
+  const [showStudentPwd, setShowStudentPwd] = useState(false);
+  const [showStaffPwd, setShowStaffPwd] = useState(false);
 
   // Student form state
   const [fullName, setFullName] = useState("");
@@ -59,25 +63,53 @@ function SignUpContent() {
   const [password, setPassword] = useState("");
   const [rollNo, setRollNo] = useState("");
   const [phone, setPhone] = useState("");
-  const [college, setCollege] = useState(COLLEGES[0]);
-  const [department, setDepartment] = useState(DEPARTMENTS[0]);
-  const [groupMode, setGroupMode] = useState<"create" | "join" | "none">("create");
+  const [departmentId, setDepartmentId] = useState("");
+  const [groupMode, setGroupMode] = useState<"create" | "join" | "none">(
+    "create"
+  );
   const [groupName, setGroupName] = useState("");
   const [joinCode, setJoinCode] = useState("");
 
   // Staff access request state
-  const [staffRole, setStaffRole] = useState<"FACULTY" | "PRINCIPAL">(initialStaffRole);
+  const [staffRole, setStaffRole] = useState<"FACULTY" | "PRINCIPAL">(
+    initialStaffRole
+  );
   const [staffName, setStaffName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
-  const [staffCollege, setStaffCollege] = useState(COLLEGES[0]);
-  const [staffDepartment, setStaffDepartment] = useState(DEPARTMENTS[0]);
+  const [staffDepartmentId, setStaffDepartmentId] = useState("");
   const [staffPhone, setStaffPhone] = useState("");
 
-  async function handleStudentRegister(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    let active = true;
+    fetch("/api/departments", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((data: DepartmentDto[]) => {
+        if (!active) return;
+        setDepartments(data);
+        setDepartmentId((current) => current || data[0]?.id || "");
+        setStaffDepartmentId((current) => current || data[0]?.id || "");
+      })
+      .catch(() => {
+        if (active) setError("Unable to load departments from the backend.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleStudentRegister(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
     setError(null);
     setPendingSuccess(null);
+
+    if (!departmentId) {
+      setError("Select your department before registering.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -88,13 +120,9 @@ function SignUpContent() {
           full_name: fullName,
           email,
           password,
-          roll_no: rollNo || null,
+          roll_number: rollNo || null,
           phone: phone || null,
-          college,
-          department,
-          group_mode: groupMode,
-          group_name: groupMode === "create" ? groupName : null,
-          join_code: groupMode === "join" ? joinCode : null,
+          department_id: departmentId,
         }),
       });
 
@@ -114,6 +142,26 @@ function SignUpContent() {
       if (loginResult?.error) {
         router.push("/sign-in");
         return;
+      }
+
+      if (groupMode === "create" && groupName.trim()) {
+        try {
+          await apiFetch("/groups", {
+            method: "POST",
+            body: JSON.stringify({ name: groupName.trim() }),
+          });
+        } catch {
+          // Registration succeeded; group setup can be retried from the dashboard.
+        }
+      } else if (groupMode === "join" && joinCode.trim()) {
+        try {
+          await apiFetch("/groups/join", {
+            method: "POST",
+            body: JSON.stringify({ join_code: joinCode.trim().toUpperCase() }),
+          });
+        } catch {
+          // Registration succeeded; group setup can be retried from the dashboard.
+        }
       }
 
       router.push("/dashboard/student");
@@ -139,13 +187,15 @@ function SignUpContent() {
           email: staffEmail,
           password: staffPassword,
           requested_role: staffRole,
-          college: staffCollege,
-          department: staffDepartment,
+          department_id: staffDepartmentId || null,
           phone: staffPhone || null,
         }),
       });
 
-      const data = (await response.json()) as { detail?: string; email?: string };
+      const data = (await response.json()) as {
+        detail?: string;
+        email?: string;
+      };
       if (!response.ok) {
         setError(data.detail || "Unable to submit access request.");
         setLoading(false);
@@ -170,8 +220,8 @@ function SignUpContent() {
         <CardHeader>
           <CardTitle className="text-2xl font-bold">Join ProjectHub</CardTitle>
           <CardDescription>
-            Students can register and form project groups immediately. Faculty/Mentor and Principal
-            accounts require Admin verification.
+            Students can register and form project groups immediately.
+            Faculty/Mentor and Principal accounts require Admin verification.
           </CardDescription>
         </CardHeader>
 
@@ -199,10 +249,10 @@ function SignUpContent() {
               setError(null);
             }}
           >
-            <TabsList className="grid w-full grid-cols-2 mb-6">
+            <TabsList className="mb-6 grid w-full grid-cols-2">
               <TabsTrigger value="student">
                 <Users className="mr-2 size-4" />
-                Student & Group
+                Student &amp; Group
               </TabsTrigger>
               <TabsTrigger value="staff">
                 <ShieldPlus className="mr-2 size-4" />
@@ -211,254 +261,285 @@ function SignUpContent() {
             </TabsList>
 
             <TabsContent value="student">
-              <form onSubmit={handleStudentRegister} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="full-name">Full Name</Label>
-                    <Input
-                      id="full-name"
-                      placeholder="Sopan Munde"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      required
-                    />
+              <form onSubmit={handleStudentRegister}>
+                <FieldGroup className="gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="full-name">Full Name</FieldLabel>
+                      <Input
+                        id="full-name"
+                        placeholder="Sopan Munde"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        required
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="roll-no">Roll Number</FieldLabel>
+                      <Input
+                        id="roll-no"
+                        placeholder="CSE-2026-042"
+                        value={rollNo}
+                        onChange={(e) => setRollNo(e.target.value)}
+                      />
+                    </Field>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="roll-no">Roll Number</Label>
-                    <Input
-                      id="roll-no"
-                      placeholder="CSE-2026-042"
-                      value={rollNo}
-                      onChange={(e) => setRollNo(e.target.value)}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="student-email">Email</Label>
-                    <Input
-                      id="student-email"
-                      type="email"
-                      placeholder="student@projecthub.edu"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="student-email">Email</FieldLabel>
+                      <Input
+                        id="student-email"
+                        type="email"
+                        placeholder="student@projecthub.edu"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="student-phone">Contact No.</FieldLabel>
+                      <Input
+                        id="student-phone"
+                        type="tel"
+                        placeholder="+919876543210"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                      />
+                    </Field>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="student-phone">Contact No.</Label>
-                    <Input
-                      id="student-phone"
-                      type="tel"
-                      placeholder="+919876543210"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>College</Label>
-                    <Select value={college} onValueChange={setCollege}>
+                  <Field>
+                    <FieldLabel>Department</FieldLabel>
+                    <Select
+                      value={departmentId}
+                      onValueChange={setDepartmentId}
+                    >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="Select department" />
                       </SelectTrigger>
                       <SelectContent>
-                        {COLLEGES.map((item) => (
-                          <SelectItem key={item} value={item}>
-                            {item}
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.id}>
+                            {dept.name} ({dept.code})
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
 
-                  <div className="space-y-2">
-                    <Label>Department</Label>
-                    <Select value={department} onValueChange={setDepartment}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {DEPARTMENTS.map((item) => (
-                          <SelectItem key={item} value={item}>
-                            {item}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="student-password">Password (min 8 chars)</Label>
-                  <Input
-                    id="student-password"
-                    type="password"
-                    minLength={8}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
-                  <Label>Project Group Setup</Label>
-                  <Select
-                    value={groupMode}
-                    onValueChange={(val) => setGroupMode(val as "create" | "join" | "none")}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="create">Create a new student group (Become leader)</SelectItem>
-                      <SelectItem value="join">Join existing group with code</SelectItem>
-                      <SelectItem value="none">Skip for now (setup inside dashboard)</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  {groupMode === "create" && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="group-name">Group Name</Label>
-                      <Input
-                        id="group-name"
-                        placeholder="e.g. Neural Builders"
-                        value={groupName}
-                        onChange={(e) => setGroupName(e.target.value)}
+                  <Field>
+                    <FieldLabel htmlFor="student-password">
+                      Password (min 8 chars)
+                    </FieldLabel>
+                    <InputGroup>
+                      <InputGroupInput
+                        id="student-password"
+                        type={showStudentPwd ? "text" : "password"}
+                        minLength={8}
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
                         required
                       />
-                    </div>
-                  )}
+                      <InputGroupAddon align="inline-end">
+                        <InputGroupButton
+                          size="icon-xs"
+                          aria-label={
+                            showStudentPwd ? "Hide password" : "Show password"
+                          }
+                          onClick={() => setShowStudentPwd((prev) => !prev)}
+                        >
+                          {showStudentPwd ? <EyeOff /> : <Eye />}
+                        </InputGroupButton>
+                      </InputGroupAddon>
+                    </InputGroup>
+                  </Field>
 
-                  {groupMode === "join" && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="join-code">Group Join Code</Label>
-                      <Input
-                        id="join-code"
-                        placeholder="e.g. GRP-ALPHA1"
-                        value={joinCode}
-                        onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                        required
-                      />
-                    </div>
-                  )}
-                </div>
+                  <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+                    <FieldLabel>Project Group Setup</FieldLabel>
+                    <RadioGroup
+                      value={groupMode}
+                      onValueChange={(val) =>
+                        setGroupMode(val as "create" | "join" | "none")
+                      }
+                      className="gap-2"
+                    >
+                      <Field orientation="horizontal">
+                        <RadioGroupItem value="create" id="mode-create" />
+                        <FieldLabel
+                          htmlFor="mode-create"
+                          className="font-normal"
+                        >
+                          Create a new student group (Become leader)
+                        </FieldLabel>
+                      </Field>
+                      <Field orientation="horizontal">
+                        <RadioGroupItem value="join" id="mode-join" />
+                        <FieldLabel htmlFor="mode-join" className="font-normal">
+                          Join existing group with code
+                        </FieldLabel>
+                      </Field>
+                      <Field orientation="horizontal">
+                        <RadioGroupItem value="none" id="mode-none" />
+                        <FieldLabel htmlFor="mode-none" className="font-normal">
+                          Skip for now (setup inside dashboard)
+                        </FieldLabel>
+                      </Field>
+                    </RadioGroup>
 
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-                  Register Student Account
-                </Button>
+                    {groupMode === "create" && (
+                      <Field>
+                        <FieldLabel htmlFor="group-name">Group Name</FieldLabel>
+                        <Input
+                          id="group-name"
+                          placeholder="e.g. Neural Builders"
+                          value={groupName}
+                          onChange={(e) => setGroupName(e.target.value)}
+                          required
+                        />
+                      </Field>
+                    )}
+
+                    {groupMode === "join" && (
+                      <Field>
+                        <FieldLabel htmlFor="join-code">
+                          Group Join Code
+                        </FieldLabel>
+                        <Input
+                          id="join-code"
+                          placeholder="e.g. GRP-ALPHA1"
+                          value={joinCode}
+                          onChange={(e) =>
+                            setJoinCode(e.target.value.toUpperCase())
+                          }
+                          required
+                        />
+                      </Field>
+                    )}
+                  </div>
+
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2 size-4" />}
+                    Register Student Account
+                  </Button>
+                </FieldGroup>
               </form>
             </TabsContent>
 
             <TabsContent value="staff">
-              <form onSubmit={handleStaffRequest} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>Requested Role</Label>
+              <form onSubmit={handleStaffRequest}>
+                <FieldGroup className="gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel>Requested Role</FieldLabel>
+                      <Select
+                        value={staffRole}
+                        onValueChange={(val) =>
+                          setStaffRole(val as "FACULTY" | "PRINCIPAL")
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="FACULTY">
+                            Faculty / Mentor
+                          </SelectItem>
+                          <SelectItem value="PRINCIPAL">Principal</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="staff-name">Full Name</FieldLabel>
+                      <Input
+                        id="staff-name"
+                        placeholder="Dr. Ananya Kulkarni"
+                        value={staffName}
+                        onChange={(e) => setStaffName(e.target.value)}
+                        required
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="staff-email">
+                        Institutional Email
+                      </FieldLabel>
+                      <Input
+                        id="staff-email"
+                        type="email"
+                        placeholder="faculty@projecthub.edu"
+                        value={staffEmail}
+                        onChange={(e) => setStaffEmail(e.target.value)}
+                        required
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="staff-phone">Contact No.</FieldLabel>
+                      <Input
+                        id="staff-phone"
+                        type="tel"
+                        placeholder="+919876543210"
+                        value={staffPhone}
+                        onChange={(e) => setStaffPhone(e.target.value)}
+                      />
+                    </Field>
+                  </div>
+
+                  <Field>
+                    <FieldLabel>Department</FieldLabel>
                     <Select
-                      value={staffRole}
-                      onValueChange={(val) => setStaffRole(val as "FACULTY" | "PRINCIPAL")}
+                      value={staffDepartmentId}
+                      onValueChange={setStaffDepartmentId}
                     >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="Select department" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="FACULTY">Faculty / Mentor</SelectItem>
-                        <SelectItem value="PRINCIPAL">Principal</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="staff-name">Full Name</Label>
-                    <Input
-                      id="staff-name"
-                      placeholder="Dr. Ananya Kulkarni"
-                      value={staffName}
-                      onChange={(e) => setStaffName(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="staff-email">Institutional Email</Label>
-                    <Input
-                      id="staff-email"
-                      type="email"
-                      placeholder="faculty@projecthub.edu"
-                      value={staffEmail}
-                      onChange={(e) => setStaffEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="staff-phone">Contact No.</Label>
-                    <Input
-                      id="staff-phone"
-                      type="tel"
-                      placeholder="+919876543210"
-                      value={staffPhone}
-                      onChange={(e) => setStaffPhone(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>College</Label>
-                    <Select value={staffCollege} onValueChange={setStaffCollege}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COLLEGES.map((item) => (
-                          <SelectItem key={item} value={item}>
-                            {item}
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.id}>
+                            {dept.name} ({dept.code})
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Department</Label>
-                    <Select value={staffDepartment} onValueChange={setStaffDepartment}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {DEPARTMENTS.map((item) => (
-                          <SelectItem key={item} value={item}>
-                            {item}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                  </Field>
 
-                <div className="space-y-2">
-                  <Label htmlFor="staff-password">Password (min 8 chars)</Label>
-                  <Input
-                    id="staff-password"
-                    type="password"
-                    minLength={8}
-                    placeholder="••••••••"
-                    value={staffPassword}
-                    onChange={(e) => setStaffPassword(e.target.value)}
-                    required
-                  />
-                </div>
+                  <Field>
+                    <FieldLabel htmlFor="staff-password">
+                      Password (min 8 chars)
+                    </FieldLabel>
+                    <InputGroup>
+                      <InputGroupInput
+                        id="staff-password"
+                        type={showStaffPwd ? "text" : "password"}
+                        minLength={8}
+                        placeholder="••••••••"
+                        value={staffPassword}
+                        onChange={(e) => setStaffPassword(e.target.value)}
+                        required
+                      />
+                      <InputGroupAddon align="inline-end">
+                        <InputGroupButton
+                          size="icon-xs"
+                          aria-label={
+                            showStaffPwd ? "Hide password" : "Show password"
+                          }
+                          onClick={() => setShowStaffPwd((prev) => !prev)}
+                        >
+                          {showStaffPwd ? <EyeOff /> : <Eye />}
+                        </InputGroupButton>
+                      </InputGroupAddon>
+                    </InputGroup>
+                  </Field>
 
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-                  Submit Approval Request
-                </Button>
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2 size-4" />}
+                    Submit Approval Request
+                  </Button>
+                </FieldGroup>
               </form>
             </TabsContent>
           </Tabs>
@@ -466,7 +547,10 @@ function SignUpContent() {
 
         <CardFooter className="flex justify-between border-t pt-4 text-sm text-muted-foreground">
           <span>Already have an active account?</span>
-          <Link href="/sign-in" className="font-medium text-primary hover:underline">
+          <Link
+            href="/sign-in"
+            className="font-medium text-primary hover:underline"
+          >
             Sign in
           </Link>
         </CardFooter>
@@ -477,7 +561,13 @@ function SignUpContent() {
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Spinner className="size-6 text-primary" />
+        </div>
+      }
+    >
       <SignUpContent />
     </Suspense>
   );

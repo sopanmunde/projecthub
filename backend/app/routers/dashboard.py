@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
-from app.deps import get_current_user, get_role_names, serialize_group, serialize_project, serialize_user, user_belongs_to_group, user_has_role
+from app.deps import get_role_names, get_scoped_department_ids, require_permission, serialize_group, serialize_project, serialize_user, user_belongs_to_group, user_has_role
 from app.models import Group, GroupMember, Project, ProjectStatus, User, UserStatus
 from app.schemas import DashboardSummaryResponse, StatusBreakdownItem, TrendPoint
 
@@ -17,15 +17,18 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
 @router.get("/summary", response_model=DashboardSummaryResponse)
-def get_dashboard_summary(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> DashboardSummaryResponse:
+def get_dashboard_summary(current_user: User = Depends(require_permission("dashboard.read")), db: Session = Depends(get_db)) -> DashboardSummaryResponse:
     all_groups = db.scalars(
         select(Group)
         .options(selectinload(Group.members).selectinload(GroupMember.user), selectinload(Group.projects), selectinload(Group.guide_allocations))
         .order_by(Group.created_at.desc())
     ).all()
 
-    if user_has_role(db, current_user, "ADMIN", "PRINCIPAL", "HOD", "COORDINATOR"):
+    scoped_ids = get_scoped_department_ids(db, current_user)
+    if scoped_ids is None:
         visible_groups = list(all_groups)
+    elif user_has_role(db, current_user, "HOD", "COORDINATOR"):
+        visible_groups = [g for g in all_groups if g.department_id in scoped_ids]
     elif user_has_role(db, current_user, "FACULTY"):
         visible_groups = [g for g in all_groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
@@ -45,7 +48,9 @@ def get_dashboard_summary(current_user: User = Depends(get_current_user), db: Se
     pending_approvals = 0
     mentors: list[User] = []
     if user_has_role(db, current_user, "ADMIN", "PRINCIPAL", "HOD", "COORDINATOR"):
-        all_users = db.scalars(select(User)).all()
+        all_users = list(db.scalars(select(User)).all())
+        if scoped_ids is not None:
+            all_users = [u for u in all_users if u.department_id in scoped_ids]
         total_users = len(all_users)
         pending_approvals = sum(1 for u in all_users if u.status == UserStatus.PENDING)
         for u in all_users:

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import get_current_user, get_role_names, get_user_primary_group, record_audit, serialize_user
 from app.models import Department, Role, StudentProfile, User, UserRoleAssignment, UserStatus
-from app.schemas import AuthResponse, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, UserPublic
+from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, UserPublic
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -25,6 +25,11 @@ def _assign_role(db: Session, user: User, role_name: str, department_id=None, *,
             existing.is_primary = True
         return
     db.add(UserRoleAssignment(user_id=user.id, role_id=role.id, department_id=department_id, is_primary=primary))
+
+
+@router.get("/departments", response_model=list[DepartmentPublic])
+def list_public_departments(db: Session = Depends(get_db)) -> list[DepartmentPublic]:
+    return list(db.scalars(select(Department).order_by(Department.name.asc())).all())
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)

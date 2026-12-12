@@ -187,7 +187,7 @@ class GroupPublic(BaseModel):
     batch_id: uuid.UUID | None = None
     status: str
     max_members: int
-    leader_id: uuid.UUID
+    leader_id: uuid.UUID | None = None
     members: list[GroupMemberPublic] = []
     projects: list[ProjectPublic] = []
     guide_allocations: list[GuideAllocationPublic] = []

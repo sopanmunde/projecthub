@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Users,
+  Workflow,
 } from "lucide-react";
 import { NavUser } from "@/components/nav-user";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +30,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { getRoleHome, ROLE_LABELS, type UserRole } from "@/lib/rbac";
+import { getRoleHome, hasAnyRole, ROLE_LABELS, type UserRole } from "@/lib/rbac";
 
 interface NavItem {
   title: string;
@@ -52,10 +53,22 @@ const WORKSPACE_ITEMS: NavItem[] = [
     roles: ["ADMIN", "PRINCIPAL"],
   },
   {
+    title: "HOD Console",
+    href: "/dashboard/hod",
+    icon: ShieldCheck,
+    roles: ["ADMIN", "HOD"],
+  },
+  {
+    title: "Coordinator Ops",
+    href: "/dashboard/coordinator",
+    icon: Workflow,
+    roles: ["ADMIN", "HOD", "COORDINATOR"],
+  },
+  {
     title: "Mentor Reviews",
     href: "/dashboard/mentor",
     icon: ClipboardCheck,
-    roles: ["ADMIN", "PRINCIPAL", "FACULTY"],
+    roles: ["ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY"],
   },
   {
     title: "Student Workspace",
@@ -80,10 +93,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const role = session?.user?.role;
+  const roles = session?.user?.roles ?? (role ? [role] : []);
 
-  const visibleWorkspace = role
-    ? WORKSPACE_ITEMS.filter((item) => item.roles.includes(role))
-    : [];
+  const visibleWorkspace = WORKSPACE_ITEMS.filter((item) =>
+    hasAnyRole(roles, item.roles)
+  );
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -136,7 +150,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <Users className="size-3.5 text-primary" />
                 <span className="truncate">{session.user.groupName}</span>
               </div>
-              <Badge variant="outline" className="mt-1.5 text-[10px]">
+              <Badge variant="outline" className="mt-1.5 text-xs">
                 Group Member
               </Badge>
             </div>

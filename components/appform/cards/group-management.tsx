@@ -3,18 +3,32 @@
 import { useState } from "react";
 import { Copy, PlusCircle, Users, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { AddMemberForm, type MemberFormValues } from "@/components/appform/forms/add-member-form";
+import {
+  AddMemberForm,
+  type MemberFormValues,
+} from "@/components/appform/forms/add-member-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -22,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import type { Member } from "@/types";
 import { MemberCard } from "./member-card";
 
@@ -60,7 +75,9 @@ export function GroupManagement({
       await onGroupUpdate({ name: trimmed });
       toast.success("Group name updated.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to update group name.");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to update group name."
+      );
     } finally {
       setSavingName(false);
     }
@@ -70,7 +87,9 @@ export function GroupManagement({
     const numValue = Number.parseInt(value, 10);
     if (Number.isNaN(numValue)) return;
     if (numValue < members.length) {
-      toast.error(`Remove existing members before lowering limit below ${members.length}.`);
+      toast.error(
+        `Remove existing members before lowering limit below ${members.length}.`
+      );
       return;
     }
     try {
@@ -80,7 +99,9 @@ export function GroupManagement({
       }
       toast.success(`Group size limit set to ${numValue}.`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update group limit.");
+      toast.error(
+        error instanceof Error ? error.message : "Unable to update group limit."
+      );
     }
   }
 
@@ -92,7 +113,9 @@ export function GroupManagement({
       }
       toast.success(`${data.firstName} ${data.lastName} added to group.`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to add member.");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to add member."
+      );
     }
   }
 
@@ -101,7 +124,9 @@ export function GroupManagement({
       await onUpdateMember(id, data);
       toast.success("Member details updated.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to update member.");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to update member."
+      );
     }
   }
 
@@ -110,7 +135,9 @@ export function GroupManagement({
       await onRemoveMember(id);
       toast.success("Member removed from group.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to remove member.");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to remove member."
+      );
     }
   }
 
@@ -121,71 +148,76 @@ export function GroupManagement({
       : "Add New Member";
 
   return (
-    <Card className="mb-6 shadow-xs transition-all hover:border-primary/60">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
-        <div>
-          <CardTitle className="text-xl flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            Group Details
-            <Badge
-              variant="outline"
-              className="ml-2 cursor-pointer font-mono text-xs"
-              onClick={() => {
-                navigator.clipboard.writeText(joinCode);
-                toast.success(`Copied join code ${joinCode}`);
-              }}
-            >
-              {joinCode}
-              <Copy className="ml-1.5 size-3" />
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Manage your project group (max 4 members). Share the join code with teammates.
-          </CardDescription>
-        </div>
-
-        <Button
-          onClick={() => setShowAddMemberForm((prev) => !prev)}
-          size="sm"
-          variant={showAddMemberForm ? "outline" : "default"}
-          disabled={isGroupFull && !showAddMemberForm}
-        >
-          {showAddMemberForm ? (
-            <XCircle className="mr-2 h-4 w-4" />
-          ) : (
-            <PlusCircle className="mr-2 h-4 w-4" />
-          )}
-          {addMemberButtonText}
-        </Button>
+    <Card className="shadow-xs transition-all hover:border-primary/60">
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-xl">
+          <Users className="h-5 w-5 text-primary" />
+          Group Details
+          <Badge
+            variant="outline"
+            className="cursor-pointer font-mono text-xs"
+            onClick={() => {
+              navigator.clipboard.writeText(joinCode);
+              toast.success(`Copied join code ${joinCode}`);
+            }}
+          >
+            {joinCode}
+            <Copy className="ml-1.5 size-3" />
+          </Badge>
+        </CardTitle>
+        <CardDescription>
+          Manage your project group (max 4 members). Share the join code with
+          teammates.
+        </CardDescription>
+        <CardAction>
+          <Button
+            onClick={() => setShowAddMemberForm((prev) => !prev)}
+            size="sm"
+            variant={showAddMemberForm ? "outline" : "default"}
+            disabled={isGroupFull && !showAddMemberForm}
+          >
+            {showAddMemberForm ? (
+              <XCircle className="mr-2 h-4 w-4" />
+            ) : (
+              <PlusCircle className="mr-2 h-4 w-4" />
+            )}
+            {addMemberButtonText}
+          </Button>
+        </CardAction>
       </CardHeader>
 
       <CardContent className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="group-name-input">Group Name</Label>
-            <div className="flex gap-2">
-              <Input
+        <FieldGroup className="grid gap-4 md:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="group-name-input">Group Name</FieldLabel>
+            <InputGroup>
+              <InputGroupInput
                 id="group-name-input"
                 type="text"
                 value={draftGroupName}
                 onChange={(e) => setDraftGroupName(e.target.value)}
                 placeholder="Enter group name"
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={savingName || draftGroupName.trim() === groupName}
-                onClick={handleSaveGroupName}
-              >
-                Save
-              </Button>
-            </div>
-          </div>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  variant="outline"
+                  disabled={savingName || draftGroupName.trim() === groupName}
+                  onClick={handleSaveGroupName}
+                >
+                  Save
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+          </Field>
 
-          <div className="space-y-2">
-            <Label htmlFor="max-members-select">Number of Group Members</Label>
-            <Select value={String(maxMembers)} onValueChange={handleMaxMembersChange}>
+          <Field>
+            <FieldLabel htmlFor="max-members-select">
+              Number of Group Members
+            </FieldLabel>
+            <Select
+              value={String(maxMembers)}
+              onValueChange={handleMaxMembersChange}
+            >
               <SelectTrigger id="max-members-select">
                 <SelectValue placeholder="Select group size (1-4)" />
               </SelectTrigger>
@@ -197,19 +229,23 @@ export function GroupManagement({
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
+            <FieldDescription className="text-xs">
               {members.length} / {maxMembers} members added.
-              {isGroupFull && <span className="font-semibold"> Group is full.</span>}
-            </p>
-          </div>
-        </div>
+              {isGroupFull && (
+                <span className="font-semibold"> Group is full.</span>
+              )}
+            </FieldDescription>
+          </Field>
+        </FieldGroup>
 
         {showAddMemberForm && !isGroupFull && (
-          <Card className="p-6 bg-secondary/10 border border-border/60">
-            <CardHeader className="p-0 pb-4 mb-4 border-b border-border/30">
-              <CardTitle className="text-lg font-semibold">Enter New Member Details</CardTitle>
+          <Card className="border bg-secondary/10">
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">
+                Enter New Member Details
+              </CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent>
               <AddMemberForm
                 onSubmit={handleCreateMember}
                 onCancel={() => setShowAddMemberForm(false)}
@@ -220,7 +256,7 @@ export function GroupManagement({
         )}
 
         {members.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {members.map((member) => (
               <MemberCard
                 key={member.id}
@@ -231,9 +267,12 @@ export function GroupManagement({
             ))}
           </div>
         ) : (
-          <p className="text-muted-foreground italic text-center py-4">
-            No members added yet. Click &quot;Add New Member&quot;.
-          </p>
+          <EmptyState
+            title="No members added yet"
+            description='Click "Add New Member" above to populate your team roster.'
+            icon={Users}
+            compact
+          />
         )}
       </CardContent>
     </Card>

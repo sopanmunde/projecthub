@@ -1,13 +1,31 @@
-
 "use client";
 
 import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Edit, Mail, Phone, Trash2, UserCircle } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Mail, Phone, Trash2, UserCircle, Edit } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Item,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item";
+import {
+  AddMemberForm,
+  type MemberFormValues,
+} from "@/components/appform/forms/add-member-form";
+import { ConfirmationDialogTrigger } from "@/components/dashboard/shared/confirmation-dialog";
 import type { Member } from "@/types";
-import { AddMemberForm, type MemberFormValues } from "@/components/appform/forms/add-member-form";
 
 interface MemberCardProps {
   member: Member;
@@ -19,23 +37,22 @@ export function MemberCard({ member, onRemove, onUpdate }: MemberCardProps) {
   const [isEditing, setIsEditing] = useState(false);
 
   const fullName = `${member.firstName} ${member.lastName}`;
-  const initials = ((member.firstName?.charAt(0) || "") + (member.lastName?.charAt(0) || "")).toUpperCase();
-
+  const initials = (
+    (member.firstName?.charAt(0) || "") + (member.lastName?.charAt(0) || "")
+  ).toUpperCase();
 
   const handleEditSubmit = (data: MemberFormValues) => {
     onUpdate(member.id, data);
     setIsEditing(false);
   };
 
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-  };
-
   if (isEditing) {
     return (
-      <Card className="shadow-md border-primary border-2">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-medium">Editing: {fullName}</CardTitle>
+      <Card className="border-2 border-primary shadow-md">
+        <CardHeader>
+          <CardTitle className="text-lg font-medium">
+            Editing: {fullName}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AddMemberForm
@@ -46,8 +63,8 @@ export function MemberCard({ member, onRemove, onUpdate }: MemberCardProps) {
               email: member.email,
               contact: member.contact,
             }}
-            onSubmit={handleEditSubmit} // Changed from onSubmit to onFormSubmit
-            onCancel={handleCancelEdit}
+            onSubmit={handleEditSubmit}
+            onCancel={() => setIsEditing(false)}
             submitButtonText="Save Changes"
           />
         </CardContent>
@@ -56,36 +73,79 @@ export function MemberCard({ member, onRemove, onUpdate }: MemberCardProps) {
   }
 
   return (
-    <Card className="shadow-sm hover:shadow-md transition-shadow">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+    <Card className="gap-3 py-4 shadow-xs transition-shadow hover:shadow-md">
+      <CardHeader className="px-4">
         <div className="flex items-center gap-3">
           <Avatar>
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
-          <CardTitle className="text-lg font-medium">{fullName}</CardTitle>
+          <CardTitle className="text-base font-medium">{fullName}</CardTitle>
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => setIsEditing(true)} aria-label="Edit member">
-            <Edit className="h-4 w-4 text-blue-600" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => onRemove(member.id)} aria-label="Remove member">
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
+        <CardAction>
+          <ButtonGroup>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setIsEditing(true)}
+              aria-label="Edit member"
+            >
+              <Edit className="size-3.5 text-primary" />
+            </Button>
+            <ConfirmationDialogTrigger
+              title="Remove Group Member?"
+              description={`Remove ${fullName} (${member.rollNo}) from your project group?`}
+              confirmLabel="Remove"
+              destructive
+              onConfirm={() => onRemove(member.id)}
+            >
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Remove member"
+              >
+                <Trash2 className="size-3.5 text-destructive" />
+              </Button>
+            </ConfirmationDialogTrigger>
+          </ButtonGroup>
+        </CardAction>
       </CardHeader>
-      <CardContent className="space-y-2 text-sm">
-        <div className="flex items-center">
-          <UserCircle className="mr-2 h-4 w-4 text-muted-foreground" />
-          <span>Roll No: {member.rollNo}</span>
-        </div>
-        <div className="flex items-center">
-          <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
-          <a href={`mailto:${member.email}`} className="hover:underline">{member.email}</a>
-        </div>
-        <div className="flex items-center">
-          <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
-          <span>{member.contact}</span>
-        </div>
+      <CardContent className="px-4">
+        <ItemGroup className="rounded-md border">
+          <Item size="sm" className="px-3 py-2">
+            <ItemMedia>
+              <UserCircle className="size-4 text-muted-foreground" />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle className="text-xs font-normal">
+                Roll No: {member.rollNo}
+              </ItemTitle>
+            </ItemContent>
+          </Item>
+          <ItemSeparator />
+          <Item size="sm" className="px-3 py-2">
+            <ItemMedia>
+              <Mail className="size-4 text-muted-foreground" />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle className="text-xs font-normal">
+                <a href={`mailto:${member.email}`} className="hover:underline">
+                  {member.email}
+                </a>
+              </ItemTitle>
+            </ItemContent>
+          </Item>
+          <ItemSeparator />
+          <Item size="sm" className="px-3 py-2">
+            <ItemMedia>
+              <Phone className="size-4 text-muted-foreground" />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle className="text-xs font-normal">
+                {member.contact}
+              </ItemTitle>
+            </ItemContent>
+          </Item>
+        </ItemGroup>
       </CardContent>
     </Card>
   );

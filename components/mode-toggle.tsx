@@ -11,7 +11,8 @@ export const ModeToggle = React.forwardRef<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof Button> & { className?: string }
 >(({ className, ...props }, ref) => {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
 
   return (
     <Button
@@ -20,12 +21,12 @@ export const ModeToggle = React.forwardRef<
       type="button"
       size="icon"
       className={cn("px-2", className)}
-      aria-label="Toggle theme"
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
       {...props}
     >
-      <SunIcon className="size-[1.2rem] text-neutral-800 dark:hidden dark:text-neutral-200" />
-      <MoonIcon className="hidden size-[1.2rem] text-neutral-800 dark:block dark:text-neutral-200" />
+      <SunIcon className="size-4 text-foreground dark:hidden" />
+      <MoonIcon className="hidden size-4 text-foreground dark:block" />
     </Button>
   );
 });

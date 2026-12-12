@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import SessionLocal, get_db, init_db
-from app.routers import admin, auth, dashboard, groups, projects
+from app.routers import admin, auth, dashboard, groups, projects, workspace
 from app.seed import seed_demo_data
 
 settings = get_settings()
@@ -59,3 +59,4 @@ app.include_router(admin.router, prefix="/api/v1")
 app.include_router(groups.router, prefix="/api/v1")
 app.include_router(projects.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
+app.include_router(workspace.router, prefix="/api/v1")

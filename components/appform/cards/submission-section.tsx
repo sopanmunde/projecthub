@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Send } from "lucide-react";
+import { CheckCircle2, Info, Send } from "lucide-react";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 
 interface SubmissionSectionProps {
   hasMembers: boolean;
@@ -29,7 +31,9 @@ export function SubmissionSection({
 
   async function handleSubmit() {
     if (!hasMembers || !hasProjects || !allProjectsHaveFiles || !isConfirmed) {
-      toast.error("Please complete group members, project documents, and confirmation.");
+      toast.error(
+        "Please complete group members, project documents, and confirmation."
+      );
       return;
     }
 
@@ -37,11 +41,16 @@ export function SubmissionSection({
     setSubmissionMessage("");
     try {
       await onSubmitAll();
-      toast.success("All eligible project proposals have been submitted to your mentor!");
-      setSubmissionMessage("Project proposals submitted to PostgreSQL for mentor review.");
+      toast.success(
+        "All eligible project proposals have been submitted to your mentor!"
+      );
+      setSubmissionMessage(
+        "Project proposals submitted to PostgreSQL for mentor review."
+      );
       setIsConfirmed(false);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : "Submission failed.";
+      const msg =
+        error instanceof Error ? error.message : "Submission failed.";
       toast.error(msg);
       setSubmissionMessage(msg);
     } finally {
@@ -51,13 +60,18 @@ export function SubmissionSection({
 
   let guidanceMessage =
     "Confirm the details above to submit your draft proposals for Faculty/Mentor review.";
-  if (!hasMembers) guidanceMessage = "Add at least one group member to enable submission.";
-  else if (!hasProjects) guidanceMessage = "Add at least one project proposal to enable submission.";
+  if (!hasMembers)
+    guidanceMessage = "Add at least one group member to enable submission.";
+  else if (!hasProjects)
+    guidanceMessage = "Add at least one project proposal to enable submission.";
   else if (!allProjectsHaveFiles)
-    guidanceMessage = "Attach a document file name to each project proposal before submitting.";
+    guidanceMessage =
+      "Attach a document file name to each project proposal before submitting.";
   else if (pendingSubmitCount === 0)
-    guidanceMessage = "All current project proposals are already submitted or reviewed.";
-  else if (!isConfirmed) guidanceMessage = "Check the confirmation box to enable submission.";
+    guidanceMessage =
+      "All current project proposals are already submitted or reviewed.";
+  else if (!isConfirmed)
+    guidanceMessage = "Check the confirmation box to enable submission.";
 
   const canSubmit =
     !isSubmitting &&
@@ -70,46 +84,56 @@ export function SubmissionSection({
   return (
     <Card className="shadow-xs transition-all hover:border-primary/60">
       <CardHeader>
-        <CardTitle className="text-xl flex items-center">
-          <Send className="mr-2 h-5 w-5 text-primary" />
+        <CardTitle className="flex items-center gap-2 text-xl">
+          <Send className="h-5 w-5 text-primary" />
           Submit Your Work
         </CardTitle>
       </CardHeader>
-      <CardContent className="text-center space-y-4">
-        <div className="flex items-center justify-center space-x-2">
+      <CardContent className="space-y-4">
+        <Field orientation="horizontal" className="justify-center">
           <Checkbox
             id="confirmation-checkbox"
             checked={isConfirmed}
             onCheckedChange={(checked) => setIsConfirmed(checked === true)}
             aria-label="Confirm information is correct"
           />
-          <Label htmlFor="confirmation-checkbox" className="text-sm font-medium leading-none">
+          <FieldLabel htmlFor="confirmation-checkbox" className="text-sm font-medium">
             I confirm that the group and project information above is accurate.
-          </Label>
+          </FieldLabel>
+        </Field>
+
+        <div className="flex justify-center">
+          <Button onClick={handleSubmit} disabled={!canSubmit} size="sm">
+            {isSubmitting ? (
+              <>
+                <Spinner className="mr-2 h-4 w-4" />
+                Submitting...
+              </>
+            ) : (
+              <>
+                <Send className="mr-2 h-4 w-4" />
+                Submit Proposals ({pendingSubmitCount})
+              </>
+            )}
+          </Button>
         </div>
 
-        <Button onClick={handleSubmit} disabled={!canSubmit} size="sm">
-          {isSubmitting ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Submitting...
-            </>
-          ) : (
-            <>
-              <Send className="mr-2 h-4 w-4" />
-              Submit Proposals ({pendingSubmitCount})
-            </>
-          )}
-        </Button>
-
         {submissionMessage && (
-          <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
-            {submissionMessage}
-          </p>
+          <Alert className="border-emerald-500/30 bg-emerald-500/5">
+            <CheckCircle2 className="size-4 text-emerald-600" />
+            <AlertDescription className="text-emerald-700 dark:text-emerald-400">
+              {submissionMessage}
+            </AlertDescription>
+          </Alert>
         )}
 
         {!canSubmit && !isSubmitting && (
-          <p className="text-sm text-muted-foreground">{guidanceMessage}</p>
+          <Alert>
+            <Info className="size-4" />
+            <AlertDescription className="text-xs text-muted-foreground">
+              {guidanceMessage}
+            </AlertDescription>
+          </Alert>
         )}
       </CardContent>
     </Card>

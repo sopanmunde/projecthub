@@ -25,6 +25,26 @@ def test_student_open_registration_creates_active_student(client: TestClient) ->
     assert body["access_token"]
 
 
+def test_public_departments_and_registration_with_department(client: TestClient) -> None:
+    departments_resp = client.get("/api/v1/auth/departments")
+    assert departments_resp.status_code == 200
+    departments = departments_resp.json()
+    cse = next(dept for dept in departments if dept["code"] == "CSE")
+
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "dept.student@projecthub.edu",
+            "password": "StrongPassword123!",
+            "full_name": "Dept Student",
+            "roll_number": "CSE-2026-100",
+            "department_id": cse["id"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["user"]["department_id"] == cse["id"]
+
+
 def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: TestClient) -> None:
     blocked_admin = client.post(
         "/api/v1/auth/request-access",

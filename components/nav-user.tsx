@@ -63,7 +63,7 @@ export function NavUser({ user }: NavUserProps) {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
@@ -79,7 +79,7 @@ export function NavUser({ user }: NavUserProps) {
                   <span className="truncate font-semibold">{displayName}</span>
                   <span className="truncate text-xs text-muted-foreground">{displayEmail}</span>
                   {user?.role && (
-                    <Badge variant="secondary" className="mt-1 w-fit text-[10px] px-1.5 py-0">
+                    <Badge variant="secondary" className="mt-1 w-fit px-1.5 py-0.5 text-xs">
                       <ShieldCheck className="mr-1 size-3" />
                       {ROLE_LABELS[user.role]}
                     </Badge>

@@ -49,10 +49,16 @@ const ROUTE_ROLE_MATRIX: Array<{ prefix: string; roles: UserRole[] }> = [
   { prefix: "/appform", roles: ["STUDENT", "ADMIN"] },
 ];
 
-export function canAccessRoute(role: UserRole, pathname: string): boolean {
+export function hasAnyRole(roles: UserRole[] | undefined, allowed: UserRole[]): boolean {
+  if (!roles?.length) return false;
+  return roles.some((role) => allowed.includes(role));
+}
+
+export function canAccessRoute(roleOrRoles: UserRole | UserRole[], pathname: string): boolean {
+  const roles = Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
   const matched = ROUTE_ROLE_MATRIX.find((entry) =>
     pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)
   );
   if (!matched) return true;
-  return matched.roles.includes(role);
+  return hasAnyRole(roles, matched.roles);
 }

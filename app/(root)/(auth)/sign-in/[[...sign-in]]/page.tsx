@@ -1,10 +1,18 @@
 "use client";
 
+import * as React from "react";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { AlertCircle, ArrowRight, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  ShieldCheck,
+} from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,13 +24,32 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item";
+import { Kbd } from "@/components/ui/kbd";
+import { Spinner } from "@/components/ui/spinner";
 
 const DEMO_ACCOUNTS = [
   { label: "Admin", email: "admin@projecthub.edu", badge: "Full RBAC" },
   { label: "Principal", email: "principal@projecthub.edu", badge: "Institution" },
-  { label: "Faculty / Mentor", email: "mentor@projecthub.edu", badge: "Reviews" },
+  { label: "HOD", email: "hod.cse@projecthub.edu", badge: "Department" },
+  { label: "Coordinator", email: "coordinator.cse@projecthub.edu", badge: "Operations" },
+  { label: "Faculty / Mentor", email: "faculty@projecthub.edu", badge: "Reviews" },
   { label: "Student", email: "student@projecthub.edu", badge: "Alpha Group" },
 ] as const;
 
@@ -33,6 +60,7 @@ function SignInContent() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -57,7 +85,9 @@ function SignInContent() {
       router.push(callbackUrl);
       router.refresh();
     } catch {
-      setError("Unable to reach authentication service. Ensure FastAPI is running.");
+      setError(
+        "Unable to reach authentication service. Ensure FastAPI is running."
+      );
       setLoading(false);
     }
   }
@@ -79,9 +109,12 @@ function SignInContent() {
                 NextAuth + FastAPI RBAC
               </span>
             </div>
-            <CardTitle className="text-2xl font-bold">Sign in to ProjectHub</CardTitle>
+            <CardTitle className="text-2xl font-bold">
+              Sign in to ProjectHub
+            </CardTitle>
             <CardDescription>
-              Access your role-governed workspace (Admin, Principal, Faculty/Mentor, or Student Group).
+              Access your role-governed workspace (Admin, Principal,
+              Faculty/Mentor, or Student Group).
             </CardDescription>
           </CardHeader>
 
@@ -94,52 +127,70 @@ function SignInContent() {
               </Alert>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Institutional Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@projecthub.edu"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
-              </div>
+            <form onSubmit={handleSubmit}>
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel htmlFor="email">Institutional Email</FieldLabel>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="you@projecthub.edu"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="email"
+                  />
+                </Field>
 
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                />
-              </div>
+                <Field>
+                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <InputGroup>
+                    <InputGroupInput
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        onClick={() => setShowPassword((prev) => !prev)}
+                      >
+                        {showPassword ? <EyeOff /> : <Eye />}
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  </InputGroup>
+                </Field>
 
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (
-                  <>
-                    Sign In
-                    <ArrowRight className="ml-2 size-4" />
-                  </>
-                )}
-              </Button>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Spinner className="mr-2 size-4" />
+                      Signing in...
+                    </>
+                  ) : (
+                    <>
+                      Sign In
+                      <ArrowRight className="ml-2 size-4" />
+                    </>
+                  )}
+                </Button>
+              </FieldGroup>
             </form>
           </CardContent>
 
           <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm text-muted-foreground">
             <span>Need a student group or mentor account?</span>
-            <Link href="/sign-up" className="font-medium text-primary hover:underline">
+            <Link
+              href="/sign-up"
+              className="font-medium text-primary hover:underline"
+            >
               Create account / Request access
             </Link>
           </CardFooter>
@@ -147,29 +198,44 @@ function SignInContent() {
 
         <Card className="lg:col-span-2 bg-muted/30">
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
               <KeyRound className="size-4 text-primary" />
               Seeded RBAC Demo Accounts
             </CardTitle>
             <CardDescription>
-              Click any role below to fill credentials (password: <code>Password123!</code>).
+              Click any role below to fill credentials (password:{" "}
+              <Kbd>Password123!</Kbd>).
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2.5">
-            {DEMO_ACCOUNTS.map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                onClick={() => applyDemoAccount(account.email)}
-                className="flex w-full items-center justify-between rounded-lg border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-primary hover:bg-accent/50"
-              >
-                <div>
-                  <div className="text-sm font-medium">{account.label}</div>
-                  <div className="text-xs text-muted-foreground">{account.email}</div>
-                </div>
-                <Badge variant="outline">{account.badge}</Badge>
-              </button>
-            ))}
+          <CardContent>
+            <ItemGroup className="rounded-lg border bg-card">
+              {DEMO_ACCOUNTS.map((account, idx) => (
+                <React.Fragment key={account.email}>
+                  <Item
+                    size="sm"
+                    asChild
+                    className="cursor-pointer transition-colors hover:bg-accent/50"
+                  >
+                    <button
+                      type="button"
+                      className="w-full text-left"
+                      onClick={() => applyDemoAccount(account.email)}
+                    >
+                      <ItemContent>
+                        <ItemTitle className="text-sm">{account.label}</ItemTitle>
+                        <ItemDescription className="text-xs">
+                          {account.email}
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <Badge variant="outline">{account.badge}</Badge>
+                      </ItemActions>
+                    </button>
+                  </Item>
+                  {idx < DEMO_ACCOUNTS.length - 1 && <ItemSeparator />}
+                </React.Fragment>
+              ))}
+            </ItemGroup>
           </CardContent>
         </Card>
       </div>
@@ -179,7 +245,13 @@ function SignInContent() {
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Spinner className="size-6 text-primary" />
+        </div>
+      }
+    >
       <SignInContent />
     </Suspense>
   );
