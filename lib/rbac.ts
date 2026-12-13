@@ -40,13 +40,7 @@ export function getRoleHome(role?: UserRole | null): string {
 }
 
 const ROUTE_ROLE_MATRIX: Array<{ prefix: string; roles: UserRole[] }> = [
-  { prefix: "/dashboard/admin", roles: ["ADMIN"] },
-  { prefix: "/dashboard/principal", roles: ["PRINCIPAL", "ADMIN"] },
-  { prefix: "/dashboard/hod", roles: ["HOD", "ADMIN"] },
-  { prefix: "/dashboard/coordinator", roles: ["COORDINATOR", "HOD", "ADMIN"] },
-  { prefix: "/dashboard/mentor", roles: ["FACULTY", "PRINCIPAL", "HOD", "COORDINATOR", "ADMIN"] },
-  { prefix: "/dashboard/student", roles: ["STUDENT", "ADMIN"] },
-  { prefix: "/appform", roles: ["STUDENT", "ADMIN"] },
+  { prefix: "/appform", roles: ["STUDENT"] },
 ];
 
 export function hasAnyRole(roles: UserRole[] | undefined, allowed: UserRole[]): boolean {
@@ -56,6 +50,14 @@ export function hasAnyRole(roles: UserRole[] | undefined, allowed: UserRole[]): 
 
 export function canAccessRoute(roleOrRoles: UserRole | UserRole[], pathname: string): boolean {
   const roles = Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
+  const activeRole = roles[0];
+  if (!activeRole) return false;
+  // Strict: only the dashboard for the active (chosen) role is accessible.
+  if (pathname === "/dashboard" || pathname === "/dashboard/") return true;
+  if (pathname.startsWith("/dashboard/")) {
+    return pathname === ROLE_HOME[activeRole] || pathname.startsWith(`${ROLE_HOME[activeRole]}/`);
+  }
+  // Keep other protected areas as before (can be tightened later).
   const matched = ROUTE_ROLE_MATRIX.find((entry) =>
     pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)
   );

@@ -42,6 +42,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Kbd } from "@/components/ui/kbd";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 
 const DEMO_ACCOUNTS = [
@@ -60,6 +61,7 @@ function SignInContent() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<string>("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,6 +75,7 @@ function SignInContent() {
       const result = await signIn("credentials", {
         email,
         password,
+        role,
         redirect: false,
       });
 
@@ -166,6 +169,23 @@ function SignInContent() {
                       </InputGroupButton>
                     </InputGroupAddon>
                   </InputGroup>
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="role">Role (if multiple)</FieldLabel>
+                  <Select value={role} onValueChange={setRole}>
+                    <SelectTrigger id="role">
+                      <SelectValue placeholder="Use default role (optional)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ADMIN">Admin</SelectItem>
+                      <SelectItem value="PRINCIPAL">Principal</SelectItem>
+                      <SelectItem value="HOD">HOD</SelectItem>
+                      <SelectItem value="COORDINATOR">Coordinator</SelectItem>
+                      <SelectItem value="FACULTY">Faculty/Mentor</SelectItem>
+                      <SelectItem value="STUDENT">Student</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </Field>
 
                 <Button type="submit" className="w-full" disabled={loading}>

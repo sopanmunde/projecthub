@@ -37,10 +37,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        role: { label: "Role", type: "text" },
       },
       async authorize(credentials) {
         const email = typeof credentials?.email === "string" ? credentials.email.trim() : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
+        const selectedRole = typeof credentials?.role === "string" && credentials.role.trim() ? (credentials.role.trim() as UserRole) : null;
         if (!email || !password) throw new CustomAuthError("Email and password are required.");
 
         let response: Response | null = null;
@@ -86,13 +88,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!data) {
           throw new CustomAuthError("Authentication failed. No response received.");
         }
-        const primary = data.user.primary_role ?? data.user.roles?.[0] ?? "STUDENT";
+        const availableRoles = data.user.roles ?? (data.user.primary_role ? [data.user.primary_role] : ["STUDENT"]);
+        let primary: UserRole;
+        if (selectedRole) {
+          if (!availableRoles.includes(selectedRole)) {
+            throw new CustomAuthError("You do not have access to the selected role.");
+          }
+          primary = selectedRole;
+        } else {
+          primary = data.user.primary_role ?? availableRoles[0] ?? "STUDENT";
+        }
         return {
           id: data.user.id,
           email: data.user.email,
           name: data.user.full_name,
           role: primary,
-          roles: data.user.roles ?? [primary],
+          roles: availableRoles,
           status: data.user.status,
           accessToken: data.access_token,
           departmentId: data.user.department_id ?? null,

@@ -75,15 +75,6 @@ const VIEW_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
   settings: Settings,
 };
 
-const PORTAL_LINKS: { label: string; href: string; roles: UserRole[] }[] = [
-  { label: "Admin", href: "/dashboard/admin", roles: ["ADMIN"] },
-  { label: "Principal", href: "/dashboard/principal", roles: ["ADMIN", "PRINCIPAL"] },
-  { label: "HOD", href: "/dashboard/hod", roles: ["ADMIN", "HOD"] },
-  { label: "Coordinator", href: "/dashboard/coordinator", roles: ["ADMIN", "HOD", "COORDINATOR"] },
-  { label: "Faculty", href: "/dashboard/mentor", roles: ["ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY"] },
-  { label: "Student", href: "/dashboard/student", roles: ["ADMIN", "STUDENT"] },
-];
-
 function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -91,11 +82,7 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
   const { data: session } = useSession();
 
   const role = session?.user?.role;
-  const roles = session?.user?.roles ?? (role ? [role] : []);
   const menuCfg = getMenuConfigForPath(pathname, role);
-
-  const switchablePortals = PORTAL_LINKS.filter((item) => hasAnyRole(roles, item.roles));
-  const showPortalSwitcher = switchablePortals.length > 1;
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -159,28 +146,6 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
             })}
           </SidebarMenu>
         </SidebarGroup>
-
-        {showPortalSwitcher && (
-          <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel>Switch Portal</SidebarGroupLabel>
-            <SidebarMenu>
-              {switchablePortals.map((portal) => (
-                <SidebarMenuItem key={portal.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === portal.href}
-                    tooltip={portal.label}
-                  >
-                    <Link href={portal.href}>
-                      <ShieldCheck className="size-4" />
-                      <span>{portal.label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        )}
 
         <SidebarGroup>
           <SidebarGroupLabel>Account</SidebarGroupLabel>

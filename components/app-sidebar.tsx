@@ -95,10 +95,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const role = session?.user?.role;
   const roles = session?.user?.roles ?? (role ? [role] : []);
 
-  const visibleWorkspace = WORKSPACE_ITEMS.filter((item) =>
-    hasAnyRole(roles, item.roles)
-  );
-
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
@@ -123,22 +119,26 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Role Workspaces</SidebarGroupLabel>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarMenu>
-            {visibleWorkspace.map((item) => {
-              const isActive =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-                    <Link href={item.href}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              );
-            })}
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname === getRoleHome(role) || pathname.startsWith(getRoleHome(role) + "/")} tooltip="My Dashboard">
+                <Link href={getRoleHome(role)}>
+                  <Home />
+                  <span>My Dashboard</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            {role === "STUDENT" && (
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname === "/appform" || pathname.startsWith("/appform/")} tooltip="Idea & Group Form">
+                  <Link href="/appform">
+                    <FileSpreadsheet />
+                    <span>Idea & Group Form</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
 
@@ -184,4 +184,3 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarRail />
     </Sidebar>
   );
-}
