@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: prakalp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-prakalp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prakalp_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-prakalp}
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - prakalp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prakalp} -d ${POSTGRES_DB:-prakalp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: prakalp-backend
+    profiles: ["full"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-prakalp}:${POSTGRES_PASSWORD:-prakalp_dev}@postgres:5432/${POSTGRES_DB:-prakalp}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-this-secret-at-least-32-chars}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      AUTO_INIT_DB: "true"
+      AUTO_SEED_DEMO: "true"
+    ports:
+      - "8000:8000"
+
+volumes:
+  prakalp_pgdata:

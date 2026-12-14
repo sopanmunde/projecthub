@@ -1,0 +1,127 @@
+"""Idempotent seed helper for roles, permissions, demo users, and sample data."""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import (
+    AcademicYear,
+    AuditLog,
+    Batch,
+    Department,
+    Group,
+    GroupMember,
+    GuideAllocation,
+    Permission,
+    Project,
+    ProjectStatus,
+    Role,
+    RolePermission,
+    StudentProfile,
+    User,
+    UserRoleAssignment,
+    UserStatus,
+)
+from app.rbac import PERMISSIONS, ROLE_NAMES, ROLE_PERMISSIONS
+from app.security import hash_password
+
+DEMO_PASSWORD = "Password123!"
+
+
+def _get_or_create_role(db: Session, name: str) -> Role:
+    role = db.scalar(select(Role).where(Role.name == name))
+    if role:
+        return role
+    role = Role(name=name, description=f"{name.title()} role")
+    db.add(role)
+    db.flush()
+    return role
+
+
+def _get_or_create_perm(db: Session, code: str) -> Permission:
+    p = db.scalar(select(Permission).where(Permission.code == code))
+    if p:
+        return p
+    p = Permission(code=code, description=code)
+    db.add(p)
+    db.flush()
+    return p
+
+
+def ensure_rbac(db: Session) -> dict[str, Role]:
+    roles = {name: _get_or_create_role(db, name) for name in ROLE_NAMES}
+    perms = {code: _get_or_create_perm(db, code) for code in PERMISSIONS}
+    for role_name, codes in ROLE_PERMISSIONS.items():
+        role = roles[role_name]
+        desired_ids = {perms[code].id for code in codes}
+        existing = list(db.scalars(select(RolePermission).where(RolePermission.role_id == role.id)).all())
+        for link in existing:
+            if link.permission_id not in desired_ids:
+                db.delete(link)
+        existing_ids = {link.permission_id for link in existing}
+        for permission_id in desired_ids - existing_ids:
+            db.add(RolePermission(role_id=role.id, permission_id=permission_id))
+    db.flush()
+    return roles
+
+
+def _assign_role(db: Session, user: User, role: Role, department: Department | None = None, *, primary: bool = False) -> None:
+    if primary:
+        for assignment in db.scalars(select(UserRoleAssignment).where(UserRoleAssignment.user_id == user.id, UserRoleAssignment.is_primary.is_(True))).all():
+            assignment.is_primary = False
+    existing = db.scalar(select(UserRoleAssignment).where(UserRoleAssignment.user_id == user.id, UserRoleAssignment.role_id == role.id, UserRoleAssignment.department_id == (department.id if department else None)))
+    if existing:
+        if primary:
+            existing.is_primary = True
+        return
+    db.add(UserRoleAssignment(user_id=user.id, role_id=role.id, department_id=department.id if department else None, is_primary=primary))
+
+
+def seed_demo_data(db: Session) -> None:
+    roles = ensure_rbac(db)
+    existing = db.scalar(select(User).where(User.email == "admin@prakalp.edu"))
+    if existing:
+        db.commit()
+        return
+
+    cse = Department(name="Computer Science & Engineering", code="CSE")
+    db.add(cse)
+    db.flush()
+    ay = AcademicYear(name="2025-2026", is_active=True)
+    db.add(ay)
+    db.flush()
+    batch = Batch(department_id=cse.id, academic_year_id=ay.id, name="CSE-2026", semester="VIII")
+    db.add(batch)
+    db.flush()
+
+    def mk(email, name, role_name, dept=None, roll=None, status=UserStatus.ACTIVE, primary=True):
+        u = User(email=email.lower(), full_name=name, password_hash=hash_password(DEMO_PASSWORD), status=status, department_id=dept.id if dept else None, is_email_verified=True)
+        db.add(u)
+        db.flush()
+        _assign_role(db, u, roles[role_name], dept if role_name in {"HOD","COORDINATOR","FACULTY","STUDENT"} else None, primary=primary)
+        if roll and dept:
+            db.add(StudentProfile(user_id=u.id, roll_number=roll, department_id=dept.id, batch_id=batch.id))
+        return u
+
+    admin = mk("admin@prakalp.edu", "System Administrator", "ADMIN", None)
+    principal = mk("principal@prakalp.edu", "Dr. Rajesh Deshmukh", "PRINCIPAL", None)
+    hod = mk("hod.cse@prakalp.edu", "Dr. Meera Kulkarni", "HOD", cse)
+    coord = mk("coordinator.cse@prakalp.edu", "Prof. Suresh Patil", "COORDINATOR", cse)
+    # Coordinator is also a faculty member (multi-role) per spec example
+    _assign_role(db, coord, roles["FACULTY"], cse, primary=False)
+    faculty = mk("faculty@prakalp.edu", "Prof. Ananya Kulkarni", "FACULTY", cse)
+    student = mk("student@prakalp.edu", "Sopan Munde", "STUDENT", cse, roll="CSE-2026-014")
+    student2 = mk("student2@prakalp.edu", "Aarav Patil", "STUDENT", cse, roll="CSE-2026-022")
+
+    group = Group(name="Alpha Neural Builders", department_id=cse.id, batch_id=batch.id, status="APPROVED", leader_id=student.id, max_members=4)
+    db.add(group)
+    db.flush()
+    db.add(GroupMember(group_id=group.id, user_id=student.id, is_leader=True))
+    db.add(GroupMember(group_id=group.id, user_id=student2.id, is_leader=False))
+    db.add(GuideAllocation(group_id=group.id, faculty_id=faculty.id, is_primary=True, approved_by_hod=True))
+
+    db.add(Project(group_id=group.id, title="AI-Assisted Academic Project Management", abstract="A role-governed platform for managing college project lifecycles from proposal to publication with audits and approvals.", domain="Software Systems", status=ProjectStatus.APPROVED))
+
+    db.add(AuditLog(actor_id=admin.id, action="SEED", target_type="system", target_id="bootstrap", details="Seeded demo RBAC data"))
+    db.commit()
