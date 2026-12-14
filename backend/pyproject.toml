@@ -1,7 +1,7 @@
 [project]
-name = "projecthub-backend"
+name = "prakalp-backend"
 version = "0.1.0"
-description = "FastAPI backend with PostgreSQL and RBAC for ProjectHub"
+description = "FastAPI backend with PostgreSQL and RBAC for Prakalp"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14.0",

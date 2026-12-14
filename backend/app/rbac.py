@@ -1,4 +1,4 @@
-"""Canonical role and permission matrix for ProjectHub."""
+"""Canonical role and permission matrix for Prakalp."""
 
 from __future__ import annotations
 

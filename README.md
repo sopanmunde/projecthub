@@ -1,4 +1,4 @@
-# ProjectHub — RBAC Academic Project Management Platform
+# Prakalp — RBAC Academic Project Management Platform
 
 Role-governed academic project management platform built with **Next.js 16 (App Router)**, **NextAuth v5 (Auth.js)**, **FastAPI**, **PostgreSQL**, **SQLAlchemy + Alembic**, **shadcn/ui**, and **Genkit (Gemini)**.
 
@@ -11,6 +11,18 @@ Role-governed academic project management platform built with **Next.js 16 (App 
 | **Faculty / Mentor** | `FACULTY` | View assigned student groups, inspect AI originality reports, approve or request revisions on proposals |
 | **Student (In Groups)** | `STUDENT` | Open self-registration, create/join 1–4 member groups via join code, manage team & proposals, run AI abstract checks, submit for review |
 
+## Project Structure
+
+```
+projecthub/
++-- backend/    # FastAPI + SQLAlchemy + Alembic (uv / Python)
++-- frontend/   # Next.js App Router + shadcn/ui + Genkit (bun)
++-- start.ps1   # one-command launcher (PostgreSQL + API + web)
++-- docker-compose.yml
+```
+
+Next.js runs from `frontend/` and reads `frontend/.env`; the backend reads the root `.env`.
+
 ## Local Setup
 
 ### One-Command Launch (PostgreSQL + FastAPI + Next.js)
@@ -22,7 +34,12 @@ Role-governed academic project management platform built with **Next.js 16 (App 
 ### Manual Step-by-Step Setup
 
 ### 1. Environment Variables
-Copy `.env.example` to `.env` (already generated for local dev if missing) and optionally set `GOOGLE_GENAI_API_KEY` for the Genkit AI abstract checker.
+Copy `.env.example` to `.env` (already generated for local dev if missing) and optionally set `GOOGLE_GENAI_API_KEY` for the Genkit AI abstract checker. The backend reads the root `.env`; Next.js reads `frontend/.env`, so copy it there too:
+
+```powershell
+Copy-Item .env frontend\.env
+```
+(`start.ps1` does this automatically if `frontend/.env` is missing.)
 
 ### 2. Start PostgreSQL
 ```bash
@@ -40,12 +57,13 @@ uv run --directory backend uvicorn app.main:app --reload --port 8000
 ### Dev DB reset (RBAC rebuild)
 The RBAC rebuild migration (`backend/alembic/versions/0001_initial_schema.py`) is **destructive for existing dev DBs**. Before applying on a DB with data:
 ```bash
-docker exec projecthub-postgres pg_dump -U projecthub -d projecthub > backup_before_reset.sql
+docker exec prakalp-postgres pg_dump -U prakalp -d prakalp > backup_before_reset.sql
 ```
 Then drop/recreate schema and upgrade (or run the backend container entrypoint which runs Alembic). Do **not** run this against production without a reviewed migration.
 
 ### 4. Run Next.js Frontend (`bun`)
 ```bash
+cd frontend
 bun install
 bun run dev
 ```
@@ -53,7 +71,7 @@ Open `http://localhost:3000`.
 
 ## Seeded Demo Accounts (Local Dev)
 All seeded accounts share the dev password `Password123!`:
-- **Admin:** `admin@projecthub.edu` (`/dashboard/admin`)
-- **Principal:** `principal@projecthub.edu` (`/dashboard/principal`)
-- **Faculty / Mentor:** `mentor@projecthub.edu` (`/dashboard/mentor`)
-- **Student (Alpha Neural Builders):** `student@projecthub.edu` (`/dashboard/student`)
+- **Admin:** `admin@prakalp.edu` (`/dashboard/admin`)
+- **Principal:** `principal@prakalp.edu` (`/dashboard/principal`)
+- **Faculty / Mentor:** `mentor@prakalp.edu` (`/dashboard/mentor`)
+- **Student (Alpha Neural Builders):** `student@prakalp.edu` (`/dashboard/student`)

@@ -4,7 +4,7 @@ from tests.conftest import login_as
 
 
 def test_admin_cannot_bypass_academic_workflow(client: TestClient) -> None:
-    admin = login_as(client, "admin@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
     groups = client.get("/api/v1/groups", headers=admin).json()
     group_id = groups[0]["id"]
     projects = client.get("/api/v1/projects", headers=admin).json()
@@ -18,22 +18,22 @@ def test_admin_cannot_bypass_academic_workflow(client: TestClient) -> None:
 
 
 def test_department_scope_isolates_hod_and_coordinator(client: TestClient) -> None:
-    admin = login_as(client, "admin@projecthub.edu")
-    hod = login_as(client, "hod.cse@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
 
     dept = client.post("/api/v1/admin/departments", headers=admin, json={"name": "Information Technology", "code": "IT"})
     assert dept.status_code == 201, dept.text
     dept_id = dept.json()["id"]
 
     coordinator = client.post("/api/v1/admin/users", headers=admin, json={
-        "email": "coordinator.it@projecthub.edu",
+        "email": "coordinator.it@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Prof. IT Coordinator",
         "role": "COORDINATOR",
         "department_id": dept_id,
     })
     assert coordinator.status_code == 201, coordinator.text
-    coordinator_headers = login_as(client, "coordinator.it@projecthub.edu", "StrongPassword123!")
+    coordinator_headers = login_as(client, "coordinator.it@prakalp.edu", "StrongPassword123!")
 
     group = client.post("/api/v1/groups", headers=coordinator_headers, json={"name": "IT Capstone Group"})
     assert group.status_code == 201, group.text
@@ -44,22 +44,22 @@ def test_department_scope_isolates_hod_and_coordinator(client: TestClient) -> No
     assert client.post(f"/api/v1/groups/{group_id}/approve", headers=hod).status_code == 403
 
     cse_users = client.get("/api/v1/admin/users", headers=hod).json()
-    assert all(user["email"] != "coordinator.it@projecthub.edu" for user in cse_users)
+    assert all(user["email"] != "coordinator.it@prakalp.edu" for user in cse_users)
 
     it_groups = client.get("/api/v1/groups", headers=coordinator_headers).json()
     assert [item["id"] for item in it_groups] == [group_id]
 
 
 def test_user_without_department_scope_sees_no_department_records(client: TestClient) -> None:
-    admin = login_as(client, "admin@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
     created = client.post("/api/v1/admin/users", headers=admin, json={
-        "email": "coordinator.nodept@projecthub.edu",
+        "email": "coordinator.nodept@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Prof. Unassigned Coordinator",
         "role": "COORDINATOR",
     })
     assert created.status_code == 201, created.text
-    coordinator = login_as(client, "coordinator.nodept@projecthub.edu", "StrongPassword123!")
+    coordinator = login_as(client, "coordinator.nodept@prakalp.edu", "StrongPassword123!")
 
     assert client.get("/api/v1/groups", headers=coordinator).json() == []
     assert client.get("/api/v1/projects", headers=coordinator).json() == []
@@ -71,7 +71,7 @@ def test_user_without_department_scope_sees_no_department_records(client: TestCl
 
 
 def test_multi_role_coordinator_receives_union_of_roles(client: TestClient) -> None:
-    response = client.post("/api/v1/auth/login", json={"email": "coordinator.cse@projecthub.edu", "password": "Password123!"})
+    response = client.post("/api/v1/auth/login", json={"email": "coordinator.cse@prakalp.edu", "password": "Password123!"})
     assert response.status_code == 200
     user = response.json()["user"]
     assert user["primary_role"] == "COORDINATOR"

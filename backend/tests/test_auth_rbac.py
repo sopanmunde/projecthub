@@ -1,4 +1,4 @@
-﻿"""Tests for authentication, pending approvals, privilege escalation prevention, and RBAC."""
+"""Tests for authentication, pending approvals, privilege escalation prevention, and RBAC."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ def test_student_open_registration_creates_active_student(client: TestClient) ->
     response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "new.student@projecthub.edu",
+            "email": "new.student@prakalp.edu",
             "password": "StrongPassword123!",
             "full_name": "Meera Nair",
             "roll_number": "CSE-2026-099",
@@ -34,7 +34,7 @@ def test_public_departments_and_registration_with_department(client: TestClient)
     response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "dept.student@projecthub.edu",
+            "email": "dept.student@prakalp.edu",
             "password": "StrongPassword123!",
             "full_name": "Dept Student",
             "roll_number": "CSE-2026-100",
@@ -49,7 +49,7 @@ def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: Te
     blocked_admin = client.post(
         "/api/v1/auth/request-access",
         json={
-            "email": "attacker@projecthub.edu",
+            "email": "attacker@prakalp.edu",
             "password": "StrongPassword123!",
             "full_name": "Not Admin",
             "requested_role": "ADMIN",
@@ -60,7 +60,7 @@ def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: Te
     pending_resp = client.post(
         "/api/v1/auth/request-access",
         json={
-            "email": "applicant.mentor@projecthub.edu",
+            "email": "applicant.mentor@prakalp.edu",
             "password": "StrongPassword123!",
             "full_name": "Dr. Kavita Rao",
             "requested_role": "FACULTY",
@@ -72,11 +72,11 @@ def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: Te
 
     denied_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "applicant.mentor@projecthub.edu", "password": "StrongPassword123!"},
+        json={"email": "applicant.mentor@prakalp.edu", "password": "StrongPassword123!"},
     )
     assert denied_login.status_code == 403
 
-    admin_headers = login_as(client, "admin@projecthub.edu")
+    admin_headers = login_as(client, "admin@prakalp.edu")
     approve = client.patch(
         f"/api/v1/admin/users/{user_id}",
         headers=admin_headers,
@@ -87,17 +87,17 @@ def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: Te
 
     allowed_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "applicant.mentor@projecthub.edu", "password": "StrongPassword123!"},
+        json={"email": "applicant.mentor@prakalp.edu", "password": "StrongPassword123!"},
     )
     assert allowed_login.status_code == 200
     assert "FACULTY" in allowed_login.json()["user"]["roles"]
 
 
 def test_rbac_role_matrix_on_admin_endpoints(client: TestClient) -> None:
-    student_headers = login_as(client, "student@projecthub.edu")
-    faculty_headers = login_as(client, "faculty@projecthub.edu")
-    principal_headers = login_as(client, "principal@projecthub.edu")
-    admin_headers = login_as(client, "admin@projecthub.edu")
+    student_headers = login_as(client, "student@prakalp.edu")
+    faculty_headers = login_as(client, "faculty@prakalp.edu")
+    principal_headers = login_as(client, "principal@prakalp.edu")
+    admin_headers = login_as(client, "admin@prakalp.edu")
 
     assert client.get("/api/v1/admin/users").status_code == 401
     assert client.get("/api/v1/admin/users", headers=student_headers).status_code == 403
@@ -106,7 +106,7 @@ def test_rbac_role_matrix_on_admin_endpoints(client: TestClient) -> None:
     assert client.get("/api/v1/admin/users", headers=admin_headers).status_code == 200
 
     payload = {
-        "email": "new.principal@projecthub.edu",
+        "email": "new.principal@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Dr. Suresh Verma",
         "role": "PRINCIPAL",

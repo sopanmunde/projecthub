@@ -1,1 +1,1 @@
-"""ProjectHub FastAPI backend package."""
+"""Prakalp FastAPI backend package."""

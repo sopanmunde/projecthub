@@ -462,7 +462,7 @@ wheels = [
 ]
 
 [[package]]
-name = "projecthub-backend"
+name = "prakalp-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

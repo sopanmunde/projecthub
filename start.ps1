@@ -1,12 +1,15 @@
-param(
-  [switch]$DockerBackend
-)
+param()
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Root
 
-Write-Host "==> Starting ProjectHub (PostgreSQL + FastAPI + Next.js)" -ForegroundColor Cyan
+$PgService = "postgresql-x64-19"
+$PgPort = 5435
+$PgBin = "C:\Program Files\PostgreSQL\19\bin"
+$PgData = "C:\Program Files\PostgreSQL\19\data"
+
+Write-Host "==> Starting Prakalp (PostgreSQL 19 + FastAPI + Next.js)" -ForegroundColor Cyan
 
 # 1. Ensure .env exists with strong local dev secrets
 if (-not (Test-Path ".env")) {
@@ -18,11 +21,11 @@ if (-not (Test-Path ".env")) {
   $authSecret = [System.BitConverter]::ToString($bytes2).Replace("-", "").ToLower()
 
   @"
-POSTGRES_USER=projecthub
-POSTGRES_PASSWORD=projecthub_dev
-POSTGRES_DB=projecthub
-POSTGRES_PORT=5432
-DATABASE_URL=postgresql+psycopg://projecthub:projecthub_dev@localhost:5432/projecthub
+POSTGRES_USER=prakalp
+POSTGRES_PASSWORD=prakalp_dev
+POSTGRES_DB=prakalp
+POSTGRES_PORT=$PgPort
+DATABASE_URL=postgresql+psycopg://prakalp:prakalp_dev@localhost:$PgPort/prakalp
 JWT_SECRET=$jwtSecret
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_MINUTES=1440
@@ -36,77 +39,48 @@ GOOGLE_GENAI_API_KEY=
   Write-Host "    Created .env with generated local secrets." -ForegroundColor Green
 }
 
-# 2. Ensure Docker Engine is running
-$dockerReady = $false
-if (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue) {
-  try {
-    docker info --format "{{.ServerVersion}}" *> $null
-    if ($LASTEXITCODE -eq 0) { $dockerReady = $true }
-  } catch {}
-}
-
-if (-not $dockerReady) {
-  $dockerDesktop = "C:\Program Files\Docker\Docker\Docker Desktop.exe"
-  if (Test-Path $dockerDesktop) {
-    Write-Host "==> Starting Docker Desktop..." -ForegroundColor Yellow
-    Start-Process $dockerDesktop
-    for ($i = 0; $i -lt 30; $i++) {
-      Start-Sleep -Seconds 2
-      try {
-        docker info --format "{{.ServerVersion}}" *> $null
-        if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
-      } catch {}
-    }
+# 1b. Next.js loads .env from its own project root (frontend/)
+$frontendDir = Join-Path $Root "frontend"
+if (Test-Path $frontendDir) {
+  $frontendEnv = Join-Path $frontendDir ".env"
+  if ((-not (Test-Path $frontendEnv)) -and (Test-Path ".env")) {
+    Copy-Item -LiteralPath ".env" -Destination $frontendEnv
+    Write-Host "    Created frontend/.env from root .env." -ForegroundColor Green
   }
 }
 
-if (-not $dockerReady) {
-  throw "Docker Engine is not running. Start Docker Desktop and re-run .\start.ps1."
-}
-
-# 3. Start PostgreSQL and wait for healthcheck
-Write-Host "==> Starting PostgreSQL container..." -ForegroundColor Cyan
-docker compose up -d postgres
-if ($LASTEXITCODE -ne 0) { throw "Failed to start PostgreSQL container." }
-
-$pgHealthy = $false
-for ($i = 0; $i -lt 30; $i++) {
-  $health = docker inspect --format "{{.State.Health.Status}}" projecthub-postgres 2>$null
-  if ($health -eq "healthy") { $pgHealthy = $true; break }
-  Start-Sleep -Seconds 1
-}
-if (-not $pgHealthy) {
-  throw "PostgreSQL did not become healthy in time. Check 'docker compose logs postgres'."
-}
-Write-Host "    PostgreSQL is healthy on port 5432." -ForegroundColor Green
-
-# 4. Start FastAPI backend (prefer local uv; fallback to Docker if Windows App Control blocks .pyd)
-$backendProc = $null
-$useDockerBackend = $DockerBackend.IsPresent
-
-if (-not $useDockerBackend) {
+# 2. Ensure system PostgreSQL 19 is running on port 5435
+$pgReady = (Test-NetConnection -ComputerName 127.0.0.1 -Port $PgPort -WarningAction SilentlyContinue).TcpTestSucceeded
+if (-not $pgReady) {
+  Write-Host "==> Starting PostgreSQL 19..." -ForegroundColor Cyan
   try {
-    uv run --directory backend python -c "import fastapi, sqlalchemy, psycopg" *> $null
-    if ($LASTEXITCODE -ne 0) { $useDockerBackend = $true }
+    Start-Service $PgService -ErrorAction Stop
   } catch {
-    $useDockerBackend = $true
+    Write-Host "    Service start needs admin; trying pg_ctl fallback..." -ForegroundColor Yellow
+    $pgLog = "$env:TEMP\pg19-manual.log"
+    Start-Process -FilePath (Join-Path $PgBin "pg_ctl.exe") `
+      -ArgumentList "-D `"$PgData`" -l `"$pgLog`" -w start" -WindowStyle Hidden
+  }
+  for ($i = 0; $i -lt 30; $i++) {
+    Start-Sleep -Seconds 1
+    if ((Test-NetConnection -ComputerName 127.0.0.1 -Port $PgPort -WarningAction SilentlyContinue).TcpTestSucceeded) { $pgReady = $true; break }
   }
 }
+if (-not $pgReady) {
+  throw "PostgreSQL 19 is not reachable on port $PgPort. Start the '$PgService' service (as admin) or run: `"$PgBin\pg_ctl.exe`" -D `"$PgData`" start"
+}
+Write-Host "    PostgreSQL 19 is healthy on port $PgPort." -ForegroundColor Green
+
+# 3. Run migrations and start FastAPI locally
+Write-Host "==> Running Alembic migrations and starting FastAPI (port 8000)..." -ForegroundColor Cyan
+uv run --directory backend alembic upgrade head
+if ($LASTEXITCODE -ne 0) { throw "Alembic migrations failed." }
+
+$backendProc = Start-Process -FilePath "uv" `
+  -ArgumentList "run","--directory","backend","uvicorn","app.main:app","--reload","--host","0.0.0.0","--port","8000" `
+  -NoNewWindow -PassThru
 
 try {
-  if ($useDockerBackend) {
-    Write-Host "==> Starting FastAPI backend via Docker Compose (port 8000)..." -ForegroundColor Cyan
-    docker compose --profile full up -d --build backend
-    if ($LASTEXITCODE -ne 0) { throw "Failed to start FastAPI backend container." }
-  } else {
-    Write-Host "==> Running Alembic migrations and starting local FastAPI (port 8000)..." -ForegroundColor Cyan
-    uv run --directory backend alembic upgrade head
-    $backendProc = Start-Process -FilePath "uv" `
-      -ArgumentList "run","--directory","backend","uvicorn","app.main:app","--reload","--host","0.0.0.0","--port","8000" `
-      -NoNewWindow -PassThru
-  }
-
-  # Wait for FastAPI health endpoint
   $apiReady = $false
   for ($i = 0; $i -lt 30; $i++) {
     try {
@@ -121,11 +95,12 @@ try {
     Write-Host "    FastAPI is healthy at http://localhost:8000" -ForegroundColor Green
   }
 
-  # 5. Start Next.js frontend
+  # 4. Start Next.js frontend
   Write-Host "==> Starting Next.js frontend at http://localhost:3000 ..." -ForegroundColor Cyan
   Write-Host "    Demo login password: Password123!" -ForegroundColor DarkGray
-  Write-Host "    Accounts: admin@projecthub.edu | principal@projecthub.edu | mentor@projecthub.edu | student@projecthub.edu" -ForegroundColor DarkGray
-  bun run dev
+  Write-Host "    Accounts: admin@prakalp.edu | principal@prakalp.edu | mentor@prakalp.edu | student@prakalp.edu" -ForegroundColor DarkGray
+  Push-Location (Join-Path $Root "frontend")
+  try { bun run dev } finally { Pop-Location }
 }
 finally {
   if ($backendProc -and -not $backendProc.HasExited) {

@@ -11,12 +11,12 @@ from tests.conftest import login_as
 
 def test_workspace_overview_all_six_roles(client: TestClient) -> None:
     role_accounts = [
-        ("admin@projecthub.edu", "ADMIN"),
-        ("principal@projecthub.edu", "PRINCIPAL"),
-        ("hod.cse@projecthub.edu", "HOD"),
-        ("coordinator.cse@projecthub.edu", "COORDINATOR"),
-        ("faculty@projecthub.edu", "FACULTY"),
-        ("student@projecthub.edu", "STUDENT"),
+        ("admin@prakalp.edu", "ADMIN"),
+        ("principal@prakalp.edu", "PRINCIPAL"),
+        ("hod.cse@prakalp.edu", "HOD"),
+        ("coordinator.cse@prakalp.edu", "COORDINATOR"),
+        ("faculty@prakalp.edu", "FACULTY"),
+        ("student@prakalp.edu", "STUDENT"),
     ]
     for email, expected_role in role_accounts:
         headers = login_as(client, email)
@@ -27,16 +27,16 @@ def test_workspace_overview_all_six_roles(client: TestClient) -> None:
         assert expected_role in data["roles"]
 
     # Principal sees departments comparison & locked results awaiting publication
-    principal = login_as(client, "principal@projecthub.edu")
+    principal = login_as(client, "principal@prakalp.edu")
     p_overview = client.get("/api/v1/workspace/overview", headers=principal).json()
     assert p_overview["total_departments"] >= 2
     assert p_overview["results_awaiting_publish"] >= 1
 
 
 def test_leader_only_submission_and_versioning(client: TestClient) -> None:
-    leader = login_as(client, "student@projecthub.edu")
-    member = login_as(client, "student2@projecthub.edu")
-    faculty = login_as(client, "faculty@projecthub.edu")
+    leader = login_as(client, "student@prakalp.edu")
+    member = login_as(client, "student2@prakalp.edu")
+    faculty = login_as(client, "faculty@prakalp.edu")
 
     milestones = client.get("/api/v1/workspace/milestones", headers=leader)
     assert milestones.status_code == 200, milestones.text
@@ -82,11 +82,11 @@ def test_leader_only_submission_and_versioning(client: TestClient) -> None:
 
 
 def test_marks_pipeline_hides_from_student_until_principal_publishes(client: TestClient) -> None:
-    faculty = login_as(client, "faculty@projecthub.edu")
-    coordinator = login_as(client, "coordinator.cse@projecthub.edu")
-    hod = login_as(client, "hod.cse@projecthub.edu")
-    principal = login_as(client, "principal@projecthub.edu")
-    student = login_as(client, "student@projecthub.edu")
+    faculty = login_as(client, "faculty@prakalp.edu")
+    coordinator = login_as(client, "coordinator.cse@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
+    principal = login_as(client, "principal@prakalp.edu")
+    student = login_as(client, "student@prakalp.edu")
 
     # Find Alpha Neural Builders project
     stu_marks_before = client.get("/api/v1/workspace/marks", headers=student).json()
@@ -148,11 +148,11 @@ def test_marks_pipeline_hides_from_student_until_principal_publishes(client: Tes
 
 
 def test_coordinator_appointment_reviews_rubrics_and_announcements(client: TestClient) -> None:
-    admin = login_as(client, "admin@projecthub.edu")
-    hod = login_as(client, "hod.cse@projecthub.edu")
-    coordinator = login_as(client, "coordinator.cse@projecthub.edu")
-    principal = login_as(client, "principal@projecthub.edu")
-    faculty = login_as(client, "faculty@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
+    coordinator = login_as(client, "coordinator.cse@prakalp.edu")
+    principal = login_as(client, "principal@prakalp.edu")
+    faculty = login_as(client, "faculty@prakalp.edu")
 
     # HOD sees batch & appoints coordinator
     batches = client.get("/api/v1/workspace/coordinators", headers=hod).json()

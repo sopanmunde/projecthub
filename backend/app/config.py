@@ -21,7 +21,7 @@ def _normalize_database_url(url: str) -> str:
 
 
 class Settings(BaseSettings):
-    """Runtime configuration for ProjectHub FastAPI service."""
+    """Runtime configuration for Prakalp FastAPI service."""
 
     model_config = SettingsConfigDict(
         env_file=(str(ROOT_ENV_PATH), str(BACKEND_ENV_PATH)),
@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str = (
-        "postgresql+psycopg://projecthub:projecthub_dev@localhost:5432/projecthub"
+        "postgresql+psycopg://prakalp:prakalp_dev@localhost:5435/prakalp"
     )
     jwt_secret: str = "dev-only-change-this-secret-at-least-32-chars"
     jwt_algorithm: str = "HS256"

@@ -1,4 +1,4 @@
-"""Pydantic v2 request and response schemas for ProjectHub API."""
+"""Pydantic v2 request and response schemas for Prakalp API."""
 
 from __future__ import annotations
 

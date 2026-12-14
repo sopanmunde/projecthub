@@ -80,7 +80,7 @@ def _assign_role(db: Session, user: User, role: Role, department: Department | N
 
 def seed_demo_data(db: Session) -> None:
     roles = ensure_rbac(db)
-    existing = db.scalar(select(User).where(User.email == "admin@projecthub.edu"))
+    existing = db.scalar(select(User).where(User.email == "admin@prakalp.edu"))
     if existing:
         db.commit()
         return
@@ -104,15 +104,15 @@ def seed_demo_data(db: Session) -> None:
             db.add(StudentProfile(user_id=u.id, roll_number=roll, department_id=dept.id, batch_id=batch.id))
         return u
 
-    admin = mk("admin@projecthub.edu", "System Administrator", "ADMIN", None)
-    principal = mk("principal@projecthub.edu", "Dr. Rajesh Deshmukh", "PRINCIPAL", None)
-    hod = mk("hod.cse@projecthub.edu", "Dr. Meera Kulkarni", "HOD", cse)
-    coord = mk("coordinator.cse@projecthub.edu", "Prof. Suresh Patil", "COORDINATOR", cse)
+    admin = mk("admin@prakalp.edu", "System Administrator", "ADMIN", None)
+    principal = mk("principal@prakalp.edu", "Dr. Rajesh Deshmukh", "PRINCIPAL", None)
+    hod = mk("hod.cse@prakalp.edu", "Dr. Meera Kulkarni", "HOD", cse)
+    coord = mk("coordinator.cse@prakalp.edu", "Prof. Suresh Patil", "COORDINATOR", cse)
     # Coordinator is also a faculty member (multi-role) per spec example
     _assign_role(db, coord, roles["FACULTY"], cse, primary=False)
-    faculty = mk("faculty@projecthub.edu", "Prof. Ananya Kulkarni", "FACULTY", cse)
-    student = mk("student@projecthub.edu", "Sopan Munde", "STUDENT", cse, roll="CSE-2026-014")
-    student2 = mk("student2@projecthub.edu", "Aarav Patil", "STUDENT", cse, roll="CSE-2026-022")
+    faculty = mk("faculty@prakalp.edu", "Prof. Ananya Kulkarni", "FACULTY", cse)
+    student = mk("student@prakalp.edu", "Sopan Munde", "STUDENT", cse, roll="CSE-2026-014")
+    student2 = mk("student2@prakalp.edu", "Aarav Patil", "STUDENT", cse, roll="CSE-2026-022")
 
     group = Group(name="Alpha Neural Builders", department_id=cse.id, batch_id=batch.id, status="APPROVED", leader_id=student.id, max_members=4)
     db.add(group)

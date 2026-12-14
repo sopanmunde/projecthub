@@ -4,9 +4,9 @@ from fastapi.testclient import TestClient
 def test_coordinator_assigns_guide_and_hod_approves(client: TestClient):
     from tests.conftest import login_as
 
-    admin = login_as(client, "admin@projecthub.edu")
-    coordinator = login_as(client, "coordinator.cse@projecthub.edu")
-    hod = login_as(client, "hod.cse@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
+    coordinator = login_as(client, "coordinator.cse@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
 
     groups = client.get("/api/v1/groups", headers=coordinator)
     assert groups.status_code == 200
@@ -14,7 +14,7 @@ def test_coordinator_assigns_guide_and_hod_approves(client: TestClient):
 
     users = client.get("/api/v1/admin/users?role=FACULTY", headers=admin)
     assert users.status_code == 200
-    faculty_id = next(u["id"] for u in users.json() if u["email"] == "faculty@projecthub.edu")
+    faculty_id = next(u["id"] for u in users.json() if u["email"] == "faculty@prakalp.edu")
 
     assert client.post(f"/api/v1/groups/{group_id}/guide", json={"faculty_id": faculty_id, "is_primary": True}, headers=admin).status_code == 403
     assign = client.post(f"/api/v1/groups/{group_id}/guide", json={"faculty_id": faculty_id, "is_primary": True}, headers=coordinator)

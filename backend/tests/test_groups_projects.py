@@ -1,4 +1,4 @@
-﻿"""Student group isolation, join, and project workflow tests (spec-aligned base)."""
+"""Student group isolation, join, and project workflow tests (spec-aligned base)."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from tests.conftest import login_as
 
 
 def test_student_can_join_group_and_is_isolated(client: TestClient) -> None:
-    admin = login_as(client, "admin@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
     departments = client.get("/api/v1/admin/departments", headers=admin).json()
     department_id = next(d["id"] for d in departments if d["code"] == "CSE")
 
     leader = client.post("/api/v1/auth/register", json={
-        "email": "leader@projecthub.edu",
+        "email": "leader@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Arjun Mehta",
         "roll_number": "CSE-2026-086",
@@ -27,7 +27,7 @@ def test_student_can_join_group_and_is_isolated(client: TestClient) -> None:
     join_code = created.json()["join_code"]
 
     reg = client.post("/api/v1/auth/register", json={
-        "email": "teammate@projecthub.edu",
+        "email": "teammate@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Riya Kulkarni",
         "roll_number": "CSE-2026-088",
@@ -46,8 +46,8 @@ def test_student_can_join_group_and_is_isolated(client: TestClient) -> None:
 
 
 def test_project_create_submit_and_faculty_review(client: TestClient) -> None:
-    student = login_as(client, "student@projecthub.edu")
-    faculty = login_as(client, "faculty@projecthub.edu")
+    student = login_as(client, "student@prakalp.edu")
+    faculty = login_as(client, "faculty@prakalp.edu")
 
     groups = client.get("/api/v1/groups", headers=student).json()
     assert groups
@@ -77,11 +77,11 @@ def test_project_create_submit_and_faculty_review(client: TestClient) -> None:
 
 
 def test_project_lock_and_publish_lifecycle(client: TestClient) -> None:
-    student = login_as(client, "student@projecthub.edu")
-    faculty = login_as(client, "faculty@projecthub.edu")
-    hod = login_as(client, "hod.cse@projecthub.edu")
-    principal = login_as(client, "principal@projecthub.edu")
-    coordinator = login_as(client, "coordinator.cse@projecthub.edu")
+    student = login_as(client, "student@prakalp.edu")
+    faculty = login_as(client, "faculty@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
+    principal = login_as(client, "principal@prakalp.edu")
+    coordinator = login_as(client, "coordinator.cse@prakalp.edu")
 
     groups = client.get("/api/v1/groups", headers=student).json()
     assert groups
@@ -120,9 +120,9 @@ def test_project_lock_and_publish_lifecycle(client: TestClient) -> None:
 
 
 def test_group_approve_and_duplicate_check(client: TestClient) -> None:
-    admin = login_as(client, "admin@projecthub.edu")
-    coordinator = login_as(client, "coordinator.cse@projecthub.edu")
-    hod = login_as(client, "hod.cse@projecthub.edu")
+    admin = login_as(client, "admin@prakalp.edu")
+    coordinator = login_as(client, "coordinator.cse@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
     created = client.post("/api/v1/groups", headers=coordinator, json={"name": "Approval Test Group"})
     assert created.status_code == 201, created.text
     gid = created.json()["id"]

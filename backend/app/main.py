@@ -32,9 +32,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="ProjectHub RBAC API",
+    title="Prakalp RBAC API",
     version="0.1.0",
-    description="FastAPI + PostgreSQL RBAC backend for ProjectHub",
+    description="FastAPI + PostgreSQL RBAC backend for Prakalp",
     lifespan=lifespan,
 )
 

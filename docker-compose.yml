@@ -1,18 +1,18 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: projecthub-postgres
+    container_name: prakalp-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-projecthub}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-projecthub_dev}
-      POSTGRES_DB: ${POSTGRES_DB:-projecthub}
+      POSTGRES_USER: ${POSTGRES_USER:-prakalp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prakalp_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-prakalp}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5434}:5432"
     volumes:
-      - projecthub_pgdata:/var/lib/postgresql/data
+      - prakalp_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-projecthub} -d ${POSTGRES_DB:-projecthub}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prakalp} -d ${POSTGRES_DB:-prakalp}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -21,14 +21,14 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: projecthub-backend
+    container_name: prakalp-backend
     profiles: ["full"]
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-projecthub}:${POSTGRES_PASSWORD:-projecthub_dev}@postgres:5432/${POSTGRES_DB:-projecthub}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-prakalp}:${POSTGRES_PASSWORD:-prakalp_dev}@postgres:5432/${POSTGRES_DB:-prakalp}
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-this-secret-at-least-32-chars}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
@@ -39,4 +39,4 @@ services:
       - "8000:8000"
 
 volumes:
-  projecthub_pgdata:
+  prakalp_pgdata:
