@@ -106,7 +106,7 @@ export const ROLE_MENU_CONFIGS: RoleMenuConfig[] = [
     basePath: "/dashboard/student",
     role: "STUDENT",
     roleTitle: "Student",
-    subtitle: "Student dashboard layout: my project, my tasks and my feedback",
+    subtitle: "",
     headerMode: "notifications",
     items: [
       { key: "dashboard", label: "Dashboard", view: "dashboard" },

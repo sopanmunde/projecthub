@@ -39,9 +39,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { ProjectsTable } from "@/components/dashboard/projects-table";
@@ -240,6 +242,16 @@ function PrincipalDashboardInner() {
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">
+          <AdmincnOverviewGrid
+            {...buildAdmincnOverviewProps({
+              roleLabel: "Principal",
+              overview,
+              groups,
+              projects,
+              marks,
+              analytics,
+            })}
+          />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <WireframeCard
               title="All projects"

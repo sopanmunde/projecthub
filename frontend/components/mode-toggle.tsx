@@ -12,21 +12,33 @@ export const ModeToggle = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof Button> & { className?: string }
 >(({ className, ...props }, ref) => {
   const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
   const isDark = resolvedTheme === "dark";
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   return (
     <Button
+      {...props}
       ref={ref}
       variant="ghost"
       type="button"
       size="icon"
       className={cn("px-2", className)}
-      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+      aria-label={mounted && isDark ? "Switch to light theme" : "Switch to dark theme"}
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      {...props}
+      suppressHydrationWarning
     >
-      <SunIcon className="size-4 text-foreground dark:hidden" />
-      <MoonIcon className="hidden size-4 text-foreground dark:block" />
+      {mounted ? (
+        <>
+          <SunIcon className="size-4 text-foreground dark:hidden" />
+          <MoonIcon className="hidden size-4 text-foreground dark:block" />
+        </>
+      ) : (
+        <span className="size-4" aria-hidden="true" />
+      )}
     </Button>
   );
 });

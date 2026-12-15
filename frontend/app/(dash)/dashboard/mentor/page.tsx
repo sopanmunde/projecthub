@@ -44,9 +44,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
+import { PdfPreviewDialog } from "@/components/dashboard/shared/pdf-preview-dialog";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { GroupsPanel } from "@/components/dashboard/groups-panel";
@@ -294,24 +297,15 @@ function FacultyDashboardInner() {
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <WireframeCard
-              title="My groups"
-              subtitle="assigned to me"
-              metric={overview.faculty_my_groups_count}
-            />
-            <WireframeCard
-              title="Waiting for review"
-              subtitle="proposals, milestones"
-              metric={overview.faculty_waiting_review_count}
-              highlighted
-            />
-            <WireframeCard
-              title="Overdue milestones"
-              subtitle="in my groups"
-              metric={overview.faculty_overdue_milestones_count}
-            />
-          </div>
+          <AdmincnOverviewGrid
+            {...buildAdmincnOverviewProps({
+              roleLabel: "Faculty",
+              overview,
+              groups: myGroups,
+              projects: myProjects,
+              marks,
+            })}
+          />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <WireframeCard
@@ -627,6 +621,17 @@ function FacultyDashboardInner() {
             <div className="whitespace-pre-wrap rounded-lg border bg-muted/40 p-3">
               {activeQueueItem?.detail}
             </div>
+            {activeQueueItem?.kind === "PROPOSAL" && (
+              <div className="flex items-center justify-between rounded-lg border p-2.5">
+                <span className="font-medium">Proposal Attachment</span>
+                <PdfPreviewDialog
+                  projectId={activeQueueItem.project.id}
+                  projectTitle={activeQueueItem.project.title}
+                  fileName={activeQueueItem.project.pdf_file_name}
+                  fileSize={activeQueueItem.project.pdf_file_size}
+                />
+              </div>
+            )}
             <Field>
               <FieldLabel htmlFor="mentor-review-notes">
                 Review notes or requested changes

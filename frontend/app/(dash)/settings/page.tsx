@@ -19,6 +19,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { TypographyH3, TypographyMuted } from "@/components/ui/typography";
+import { StudentAcademicProfileCard } from "@/components/dashboard/student-profile-card";
 import { ROLE_LABELS } from "@/lib/rbac";
 
 export default async function SettingsPage() {
@@ -104,6 +105,8 @@ export default async function SettingsPage() {
           </ItemGroup>
         </CardContent>
       </Card>
+
+      {user.role === "STUDENT" && <StudentAcademicProfileCard />}
     </div>
   );
 }

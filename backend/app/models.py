@@ -21,6 +21,10 @@ def generate_join_code() -> str:
     return f"GRP-{secrets.token_hex(3).upper()}"
 
 
+def generate_registration_id() -> str:
+    return f"REG-{datetime.now(timezone.utc).year}-{secrets.token_hex(3).upper()}"
+
+
 class UserStatus(str, enum.Enum):
     ACTIVE = "ACTIVE"
     PENDING = "PENDING"
@@ -79,6 +83,28 @@ class AcademicYear(Base):
     name: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProjectCycle(Base):
+    __tablename__ = "project_cycles"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    academic_year_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("academic_years.id", ondelete="SET NULL"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    academic_year: Mapped[AcademicYear | None] = relationship("AcademicYear")
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class Batch(Base):
@@ -175,8 +201,12 @@ class StudentProfile(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
     roll_number: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    college_name: Mapped[str | None] = mapped_column(String(160), default="Prakalp Institute of Technology", nullable=True)
     department_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True)
     batch_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("batches.id", ondelete="SET NULL"), nullable=True)
+    class_name: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    semester: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    section: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
     user: Mapped[User] = relationship("User", back_populates="student_profile")
     department: Mapped[Department | None] = relationship("Department")
@@ -188,10 +218,25 @@ class Group(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    registration_id: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, default=generate_registration_id, nullable=True)
+    group_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     join_code: Mapped[str] = mapped_column(String(16), unique=True, index=True, default=generate_join_code, nullable=False)
     department_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True)
     batch_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("batches.id", ondelete="SET NULL"), nullable=True)
+    academic_year_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("academic_years.id", ondelete="SET NULL"), nullable=True)
+    project_cycle_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("project_cycles.id", ondelete="SET NULL"), nullable=True, index=True)
+    class_name: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    semester: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    section: Mapped[str | None] = mapped_column(String(8), nullable=True)
     status: Mapped[GroupStatus] = mapped_column(Enum(GroupStatus, name="group_status"), default=GroupStatus.DRAFT, nullable=False)
+    workflow_stage: Mapped[str] = mapped_column(String(48), default="Draft", nullable=False)
+    final_decision: Mapped[str] = mapped_column(String(32), default="Pending", nullable=False)
+    selected_proposal_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    coordinator_comments: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hod_decision_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    edit_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     max_members: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
     leader_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -199,26 +244,48 @@ class Group(Base):
     leader: Mapped[User | None] = relationship("User", foreign_keys=[leader_id])
     department: Mapped[Department | None] = relationship("Department")
     batch: Mapped[Batch | None] = relationship("Batch")
+    academic_year: Mapped[AcademicYear | None] = relationship("AcademicYear")
+    project_cycle: Mapped[ProjectCycle | None] = relationship("ProjectCycle")
     members: Mapped[list[GroupMember]] = relationship("GroupMember", back_populates="group", cascade="all, delete-orphan")
     projects: Mapped[list[Project]] = relationship("Project", back_populates="group", cascade="all, delete-orphan")
     guide_allocations: Mapped[list[GuideAllocation]] = relationship("GuideAllocation", back_populates="group", cascade="all, delete-orphan")
+    guide_preferences: Mapped[list[GuidePreference]] = relationship("GuidePreference", back_populates="group", cascade="all, delete-orphan", order_by="GuidePreference.preference_order")
+    workflow_events: Mapped[list[WorkflowEvent]] = relationship("WorkflowEvent", back_populates="group", cascade="all, delete-orphan", order_by="WorkflowEvent.created_at")
 
 
 class GroupMember(Base):
     __tablename__ = "group_members"
     __table_args__ = (
         UniqueConstraint("group_id", "user_id", name="uq_group_member_user"),
-        UniqueConstraint("user_id", name="uq_group_member_single_group"),
+        UniqueConstraint("user_id", "project_cycle_id", name="uq_group_member_user_cycle"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     group_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_cycle_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("project_cycles.id", ondelete="SET NULL"), nullable=True, index=True)
     is_leader: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     group: Mapped[Group] = relationship("Group", back_populates="members")
     user: Mapped[User] = relationship("User")
+
+
+class GuidePreference(Base):
+    __tablename__ = "guide_preferences"
+    __table_args__ = (
+        UniqueConstraint("group_id", "faculty_id", name="uq_guide_pref_group_faculty"),
+        UniqueConstraint("group_id", "preference_order", name="uq_guide_pref_group_order"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    faculty_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    preference_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group: Mapped[Group] = relationship("Group", back_populates="guide_preferences")
+    faculty: Mapped[User] = relationship("User")
 
 
 class GuideAllocation(Base):
@@ -231,12 +298,54 @@ class GuideAllocation(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     group_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
     faculty_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    assigned_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_primary: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     approved_by_hod: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     group: Mapped[Group] = relationship("Group", back_populates="guide_allocations")
-    faculty: Mapped[User] = relationship("User")
+    faculty: Mapped[User] = relationship("User", foreign_keys=[faculty_id])
+
+
+class GuideAssignmentHistory(Base):
+    __tablename__ = "guide_assignment_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    faculty_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    assigned_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    action: Mapped[str] = mapped_column(String(32), default="ASSIGNED", nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DeadlineHistory(Base):
+    __tablename__ = "deadline_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    previous_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    new_deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    changed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    reopened: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WorkflowEvent(Base):
+    __tablename__ = "workflow_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    stage: Mapped[str] = mapped_column(String(64), nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group: Mapped[Group] = relationship("Group", back_populates="workflow_events")
 
 
 class Project(Base):
@@ -247,6 +356,21 @@ class Project(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     abstract: Mapped[str] = mapped_column(Text, nullable=False)
     domain: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    preference_order: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    visibility: Mapped[str] = mapped_column(String(16), default="PRIVATE", nullable=False)
+    is_selected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pdf_file_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    pdf_file_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    pdf_file_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pdf_mime_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pdf_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    duplicate_override_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guide_decision: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    guide_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guide_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hod_decision: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    hod_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hod_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[ProjectStatus] = mapped_column(Enum(ProjectStatus, name="project_status"), default=ProjectStatus.DRAFT, nullable=False)
     guide_approved_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     hod_approved_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

@@ -102,11 +102,11 @@
   --input: var(--border-strong);
   --ring: oklab(0.555999 -0.00000530481 0.000012964);
 
-  --chart-1: oklch(0.54 0.17 252);
-  --chart-2: oklch(0.54 0.15 162);
-  --chart-3: oklch(0.62 0.16 70);
-  --chart-4: oklch(0.55 0.18 302);
-  --chart-5: oklch(0.52 0.02 260);
+  --chart-1: oklch(0.696 0.17 162.48);
+  --chart-2: oklch(0.546 0.245 262.88);
+  --chart-3: oklch(0.627 0.265 303.9);
+  --chart-4: oklch(0.645 0.246 16.439);
+  --chart-5: oklch(0.378 0.077 168.94);
 
   --tone-slate: oklch(0.56 0.02 257);
   --tone-blue: oklch(0.56 0.18 255);
@@ -160,11 +160,11 @@
   --input: var(--border-strong);
   --ring: oklab(0.555999 -0.00000530481 0.000012964);
 
-  --chart-1: oklch(0.75 0.14 252);
-  --chart-2: oklch(0.74 0.15 162);
-  --chart-3: oklch(0.78 0.14 78);
-  --chart-4: oklch(0.73 0.15 302);
-  --chart-5: oklch(0.68 0.03 260);
+  --chart-1: oklch(0.696 0.17 162.48);
+  --chart-2: oklch(0.546 0.245 262.88);
+  --chart-3: oklch(0.627 0.265 303.9);
+  --chart-4: oklch(0.645 0.246 16.439);
+  --chart-5: oklch(0.378 0.077 168.94);
 
   --tone-slate: oklch(0.72 0.02 257);
   --tone-blue: oklch(0.74 0.15 255);
@@ -192,6 +192,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground font-sans text-sm leading-5 font-normal antialiased;
   }

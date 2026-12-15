@@ -29,9 +29,12 @@ import {
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
+import { PdfPreviewDialog } from "@/components/dashboard/shared/pdf-preview-dialog";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { GroupsPanel } from "@/components/dashboard/groups-panel";
 import { ProjectsTable } from "@/components/dashboard/projects-table";
@@ -290,25 +293,17 @@ function HodDashboardInner() {
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <WireframeCard
-              title="Topics to approve"
-              subtitle="cleared by faculty"
-              metric={overview.topics_to_approve_count}
-              highlighted
-            />
-            <WireframeCard
-              title="Guides to approve"
-              subtitle="from coordinator"
-              metric={overview.guides_to_approve_count}
-              highlighted
-            />
-            <WireframeCard
-              title="Overdue milestones"
-              subtitle="own department"
-              metric={overview.overdue_milestones_count}
-            />
-          </div>
+          <AdmincnOverviewGrid
+            {...buildAdmincnOverviewProps({
+              roleLabel: "HOD",
+              overview,
+              groups,
+              projects,
+              marks,
+              reviews,
+              analytics,
+            })}
+          />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <WireframeCard
@@ -628,6 +623,17 @@ function HodDashboardInner() {
             <div className="whitespace-pre-wrap rounded-lg border bg-muted/40 p-3">
               {activeItem?.detail}
             </div>
+            {activeItem?.kind === "TOPIC" && (
+              <div className="flex items-center justify-between rounded-lg border p-2.5">
+                <span className="font-medium">Proposal PDF</span>
+                <PdfPreviewDialog
+                  projectId={activeItem.project.id}
+                  projectTitle={activeItem.project.title}
+                  fileName={activeItem.project.pdf_file_name}
+                  fileSize={activeItem.project.pdf_file_size}
+                />
+              </div>
+            )}
             <Field>
               <FieldLabel htmlFor="hod-decision-reason">
                 Approval note or revision feedback

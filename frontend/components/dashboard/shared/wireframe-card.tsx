@@ -26,7 +26,6 @@ export function WireframeCard({
   title,
   subtitle,
   metric,
-  highlighted = false,
   action,
   children,
   className,
@@ -38,7 +37,6 @@ export function WireframeCard({
     <Card
       className={cn(
         "gap-4 py-5 shadow-xs transition-colors duration-150",
-        highlighted && "border-ring/40 bg-muted/40",
         className
       )}
     >
@@ -50,7 +48,7 @@ export function WireframeCard({
             <CardAction className="flex items-center gap-2">
               {hasMetric && (
                 <Badge
-                  variant={highlighted ? "outline" : "secondary"}
+                  variant="secondary"
                   className="font-mono text-xs tabular-nums"
                 >
                   {metric}

@@ -118,6 +118,7 @@ class BatchPublic(BaseModel):
 
 
 class GroupMemberPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     group_id: uuid.UUID
     user_id: uuid.UUID | None = None
@@ -126,6 +127,11 @@ class GroupMemberPublic(BaseModel):
     roll_no: str = ""
     email: str = ""
     contact: str = ""
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
+    class_name: str | None = None
+    semester: str | None = None
+    section: str | None = None
     is_leader: bool
     created_at: datetime
 
@@ -135,9 +141,23 @@ class ProjectPublic(BaseModel):
     id: uuid.UUID
     group_id: uuid.UUID
     group_name: str | None = None
+    department_name: str | None = None
     title: str
     abstract: str
     domain: str | None = None
+    preference_order: int = 1
+    visibility: str = "PRIVATE"
+    is_selected: bool = False
+    pdf_file_name: str | None = None
+    pdf_file_size: int | None = None
+    pdf_uploaded_at: datetime | None = None
+    duplicate_override_reason: str | None = None
+    guide_decision: str | None = None
+    guide_comment: str | None = None
+    guide_reviewed_at: datetime | None = None
+    hod_decision: str | None = None
+    hod_comment: str | None = None
+    hod_reviewed_at: datetime | None = None
     status: str
     guide_approved_by: uuid.UUID | None = None
     hod_approved_by: uuid.UUID | None = None
@@ -154,17 +174,46 @@ class ProjectCreateRequest(BaseModel):
     title: str = Field(min_length=5, max_length=200)
     abstract: str = Field(min_length=20)
     domain: str | None = Field(default=None, max_length=120)
+    preference_order: int = Field(default=1, ge=1, le=3)
+    visibility: str = Field(default="PRIVATE", pattern="^(PRIVATE|PUBLIC)$")
 
 
 class ProjectUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=5, max_length=200)
     abstract: str | None = Field(default=None, min_length=20)
     domain: str | None = Field(default=None, max_length=120)
+    preference_order: int | None = Field(default=None, ge=1, le=3)
+    visibility: str | None = Field(default=None, pattern="^(PRIVATE|PUBLIC)$")
 
 
 class ProjectReviewRequest(BaseModel):
     status: str
     review_notes: str | None = Field(default=None, max_length=2000)
+
+
+class GuidePreferencePublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    group_id: uuid.UUID
+    faculty_id: uuid.UUID
+    faculty_name: str | None = None
+    faculty_email: str | None = None
+    department_name: str | None = None
+    preference_order: int
+    created_at: datetime
+
+
+class WorkflowEventPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    group_id: uuid.UUID
+    project_id: uuid.UUID | None = None
+    actor_id: uuid.UUID | None = None
+    actor_name: str | None = None
+    stage: str
+    action: str
+    comment: str | None = None
+    created_at: datetime
 
 
 class GuideAllocationPublic(BaseModel):
@@ -173,6 +222,7 @@ class GuideAllocationPublic(BaseModel):
     group_id: uuid.UUID
     faculty_id: uuid.UUID
     faculty_name: str | None = None
+    reason: str | None = None
     is_primary: bool
     approved_by_hod: bool
     created_at: datetime
@@ -182,22 +232,46 @@ class GroupPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
+    registration_id: str | None = None
+    group_number: str | None = None
+    description: str | None = None
     join_code: str
     department_id: uuid.UUID | None = None
+    department_name: str | None = None
     batch_id: uuid.UUID | None = None
+    academic_year_id: uuid.UUID | None = None
+    project_cycle_id: uuid.UUID | None = None
+    class_name: str | None = None
+    semester: str | None = None
+    section: str | None = None
     status: str
+    workflow_stage: str = "Draft"
+    final_decision: str = "Pending"
+    selected_proposal_id: uuid.UUID | None = None
+    coordinator_comments: str | None = None
+    hod_decision_reason: str | None = None
+    submitted_at: datetime | None = None
+    edit_deadline: datetime | None = None
     max_members: int
     leader_id: uuid.UUID | None = None
     members: list[GroupMemberPublic] = []
     projects: list[ProjectPublic] = []
     guide_allocations: list[GuideAllocationPublic] = []
+    guide_preferences: list[GuidePreferencePublic] = []
+    workflow_events: list[WorkflowEventPublic] = []
     created_at: datetime
 
 
 class GroupCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
+    group_number: str | None = Field(default=None, max_length=32)
+    description: str | None = Field(default=None, max_length=1000)
     department_id: uuid.UUID | None = None
     batch_id: uuid.UUID | None = None
+    academic_year_id: uuid.UUID | None = None
+    class_name: str | None = Field(default=None, max_length=32)
+    semester: str | None = Field(default=None, max_length=16)
+    section: str | None = Field(default=None, max_length=8)
     max_members: int = Field(default=4, ge=1, le=4)
 
 
@@ -246,18 +320,27 @@ class DashboardSummaryResponse(BaseModel):
 
 class GroupUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
+    group_number: str | None = Field(default=None, max_length=32)
+    description: str | None = Field(default=None, max_length=1000)
     department_id: uuid.UUID | None = None
     batch_id: uuid.UUID | None = None
+    academic_year_id: uuid.UUID | None = None
+    class_name: str | None = Field(default=None, max_length=32)
+    semester: str | None = Field(default=None, max_length=16)
+    section: str | None = Field(default=None, max_length=8)
     max_members: int | None = Field(default=None, ge=1, le=4)
+
 
 class AssignMentorRequest(BaseModel):
     faculty_id: uuid.UUID
     is_primary: bool = True
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class MemberCreateRequest(BaseModel):
-    first_name: str = Field(min_length=1, max_length=64)
-    last_name: str = Field(min_length=1, max_length=64)
-    roll_no: str = Field(min_length=1, max_length=64)
-    email: EmailStr
+    first_name: str = Field(default="", max_length=64)
+    last_name: str = Field(default="", max_length=64)
+    roll_no: str = Field(default="", max_length=64)
+    email: EmailStr | None = None
+    user_id: uuid.UUID | None = None
     contact: str = Field(default="", max_length=32)

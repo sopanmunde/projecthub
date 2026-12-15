@@ -30,7 +30,7 @@ async function proxyToFastApi(
   }
 
   const hasBody = !["GET", "HEAD"].includes(request.method.toUpperCase());
-  const body = hasBody ? await request.text() : undefined;
+  const body = hasBody ? await request.arrayBuffer() : undefined;
 
   try {
     const upstream = await fetch(targetUrl, {
@@ -39,14 +39,22 @@ async function proxyToFastApi(
       body,
       cache: "no-store",
     });
-    const text = await upstream.text();
     if (upstream.status === 204) {
       return new NextResponse(null, { status: 204 });
     }
+    const upstreamType = upstream.headers.get("content-type") ?? "application/json";
+    if (upstreamType.includes("application/pdf") || upstreamType.includes("application/octet-stream")) {
+      const buf = await upstream.arrayBuffer();
+      const outHeaders = new Headers({ "Content-Type": upstreamType });
+      const disp = upstream.headers.get("content-disposition");
+      if (disp) outHeaders.set("Content-Disposition", disp);
+      return new NextResponse(buf, { status: upstream.status, headers: outHeaders });
+    }
+    const text = await upstream.text();
     return new NextResponse(text, {
       status: upstream.status,
       headers: {
-        "Content-Type": upstream.headers.get("content-type") ?? "application/json",
+        "Content-Type": upstreamType,
       },
     });
   } catch {
@@ -59,5 +67,6 @@ async function proxyToFastApi(
 
 export const GET = proxyToFastApi;
 export const POST = proxyToFastApi;
+export const PUT = proxyToFastApi;
 export const PATCH = proxyToFastApi;
 export const DELETE = proxyToFastApi;

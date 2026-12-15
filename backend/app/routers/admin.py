@@ -7,6 +7,7 @@ import io
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,7 +20,7 @@ from app.deps import (
     require_permission,
     serialize_user,
 )
-from app.models import AcademicYear, AuditLog, Batch, Department, Role, StudentProfile, User, UserRoleAssignment, UserStatus
+from app.models import AcademicYear, AuditLog, Batch, Department, Role, StudentProfile, SystemSetting, User, UserRoleAssignment, UserStatus
 from app.schemas import (
     AcademicYearCreateRequest,
     AcademicYearPublic,
@@ -387,3 +388,67 @@ def list_audit_logs(
     capped_limit = min(max(limit, 1), 200)
     logs = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(capped_limit)).all()
     return [AuditLogPublic.model_validate(item) for item in logs]
+
+
+class ProposalSettingsOut(BaseModel):
+    min_proposals: int = 3
+    max_proposals: int = 3
+    max_pdf_size_kb: int = 200
+    edit_window_hours: int = 48
+    college_name: str = "Prakalp Institute of Technology"
+    email_enabled: bool = False
+
+
+class ProposalSettingsUpdate(BaseModel):
+    min_proposals: int | None = Field(default=None, ge=1, le=3)
+    max_proposals: int | None = Field(default=None, ge=1, le=3)
+    max_pdf_size_kb: int | None = Field(default=None, ge=150, le=200)
+    edit_window_hours: int | None = Field(default=None, ge=1, le=720)
+    college_name: str | None = Field(default=None, min_length=2, max_length=160)
+    email_enabled: bool | None = None
+
+
+@router.get("/settings", response_model=ProposalSettingsOut)
+def get_system_settings(
+    current_user: User = Depends(require_permission("settings.read")),
+    db: Session = Depends(get_db),
+) -> ProposalSettingsOut:
+    row = db.scalar(select(SystemSetting).where(SystemSetting.key == "proposal_config"))
+    val = row.value if row and isinstance(row.value, dict) else {}
+    return ProposalSettingsOut(**val)
+
+
+@router.patch("/settings", response_model=ProposalSettingsOut)
+def update_system_settings(
+    payload: ProposalSettingsUpdate,
+    current_user: User = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+) -> ProposalSettingsOut:
+    row = db.scalar(select(SystemSetting).where(SystemSetting.key == "proposal_config"))
+    val = dict(row.value) if row and isinstance(row.value, dict) else ProposalSettingsOut().model_dump()
+    if payload.min_proposals is not None:
+        val["min_proposals"] = payload.min_proposals
+    if payload.max_proposals is not None:
+        val["max_proposals"] = payload.max_proposals
+    if val["min_proposals"] > val["max_proposals"]:
+        raise HTTPException(status_code=400, detail="min_proposals cannot exceed max_proposals.")
+    if payload.max_pdf_size_kb is not None:
+        if payload.max_pdf_size_kb not in {150, 200}:
+            raise HTTPException(status_code=400, detail="max_pdf_size_kb must be 150 or 200.")
+        val["max_pdf_size_kb"] = payload.max_pdf_size_kb
+    if payload.edit_window_hours is not None:
+        val["edit_window_hours"] = payload.edit_window_hours
+    if payload.college_name is not None:
+        val["college_name"] = payload.college_name.strip()
+    if payload.email_enabled is not None:
+        val["email_enabled"] = payload.email_enabled
+
+    if not row:
+        row = SystemSetting(key="proposal_config", value=val, updated_by=current_user.id)
+        db.add(row)
+    else:
+        row.value = val
+        row.updated_by = current_user.id
+    record_audit(db, actor_id=current_user.id, action="SETTINGS_UPDATED", target_type="system_setting", target_id="proposal_config", new_value=val)
+    db.commit()
+    return ProposalSettingsOut(**val)

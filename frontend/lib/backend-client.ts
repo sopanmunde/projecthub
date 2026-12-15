@@ -25,6 +25,11 @@ export interface GroupMemberDto {
   roll_no: string;
   email: string;
   contact: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  class_name?: string | null;
+  semester?: string | null;
+  section?: string | null;
   is_leader: boolean;
   created_at: string;
 }
@@ -33,9 +38,23 @@ export interface ProjectDto {
   id: string;
   group_id: string;
   group_name?: string | null;
+  department_name?: string | null;
   title: string;
   abstract: string;
   domain?: string | null;
+  preference_order?: number;
+  visibility?: "PRIVATE" | "PUBLIC";
+  is_selected?: boolean;
+  pdf_file_name?: string | null;
+  pdf_file_size?: number | null;
+  pdf_uploaded_at?: string | null;
+  duplicate_override_reason?: string | null;
+  guide_decision?: string | null;
+  guide_comment?: string | null;
+  guide_reviewed_at?: string | null;
+  hod_decision?: string | null;
+  hod_comment?: string | null;
+  hod_reviewed_at?: string | null;
   status: ProjectStatus | string;
   guide_approved_by?: string | null;
   hod_approved_by?: string | null;
@@ -48,23 +67,65 @@ export interface GuideAllocationDto {
   group_id: string;
   faculty_id: string;
   faculty_name?: string | null;
+  reason?: string | null;
   is_primary: boolean;
   approved_by_hod: boolean;
+  created_at: string;
+}
+
+export interface GuidePreferenceDto {
+  id: string;
+  group_id: string;
+  faculty_id: string;
+  faculty_name?: string | null;
+  faculty_email?: string | null;
+  department_name?: string | null;
+  preference_order: number;
+  created_at: string;
+}
+
+export interface WorkflowEventDto {
+  id: string;
+  group_id: string;
+  project_id?: string | null;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  stage: string;
+  action: string;
+  comment?: string | null;
   created_at: string;
 }
 
 export interface GroupDto {
   id: string;
   name: string;
+  registration_id?: string | null;
+  group_number?: string | null;
+  description?: string | null;
   join_code: string;
   department_id?: string | null;
+  department_name?: string | null;
   batch_id?: string | null;
+  academic_year_id?: string | null;
+  project_cycle_id?: string | null;
+  class_name?: string | null;
+  semester?: string | null;
+  section?: string | null;
   status: string;
+  workflow_stage?: string;
+  final_decision?: string;
+  selected_proposal_id?: string | null;
+  coordinator_comments?: string | null;
+  hod_decision_reason?: string | null;
+  submitted_at?: string | null;
+  edit_deadline?: string | null;
   max_members: number;
   leader_id: string;
   members: GroupMemberDto[];
   projects: ProjectDto[];
   guide_allocations?: GuideAllocationDto[];
+  guide_preferences?: GuidePreferenceDto[];
+  workflow_events?: WorkflowEventDto[];
   created_at: string;
 }
 
@@ -457,8 +518,110 @@ export const workspaceApi = {
     apiFetch<AnnouncementDto>("/workspace/announcements", { method: "POST", body: JSON.stringify(payload) }),
   listNotifications: () => apiFetch<NotificationDto[]>("/workspace/notifications"),
   markNotificationRead: (id: string) =>
-    apiFetch<NotificationDto>(`/workspace/notifications/${id}/read`, { method: "PATCH", body: JSON.stringify({}) }),
+    apiFetch<NotificationDto>(`/workspace/notifications/${id}/read`, { method: "POST", body: JSON.stringify({}) }),
   markAllNotificationsRead: () =>
-    apiFetch<{ marked_read: number }>("/workspace/notifications/read-all", { method: "POST", body: JSON.stringify({}) }),
+    apiFetch<{ updated: number }>("/workspace/notifications/read-all", { method: "POST", body: JSON.stringify({}) }),
   analytics: () => apiFetch<AnalyticsDto>("/workspace/analytics"),
+};
+
+export interface EligibleStudentDto {
+  user_id: string;
+  full_name: string;
+  email: string;
+  roll_number: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  class_name?: string | null;
+  semester?: string | null;
+  section?: string | null;
+}
+
+export interface FacultyGuideDto {
+  id: string;
+  full_name: string;
+  email: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  assigned_groups_count: number;
+}
+
+export interface StudentProfileDto {
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone?: string | null;
+  college_name: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  roll_number: string;
+  class_name?: string | null;
+  semester?: string | null;
+  section?: string | null;
+}
+
+export interface ProposalSettingsDto {
+  min_proposals: number;
+  max_proposals: number;
+  max_pdf_size_kb: number;
+  edit_window_hours: number;
+  college_name: string;
+  email_enabled: boolean;
+}
+
+export async function uploadProposalPdf(projectId: string, file: File): Promise<ProjectDto> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`/api/backend/projects/${projectId}/pdf`, {
+    method: "POST",
+    body: form,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let message = `Upload failed (${res.status})`;
+    try {
+      const err = (await res.json()) as { detail?: string };
+      if (err.detail) message = err.detail;
+    } catch {}
+    throw new Error(message);
+  }
+  return (await res.json()) as ProjectDto;
+}
+
+export const registrationApi = {
+  getProfile: () => apiFetch<StudentProfileDto>("/auth/profile"),
+  updateProfile: (payload: Partial<StudentProfileDto>) =>
+    apiFetch<StudentProfileDto>("/auth/profile", { method: "PATCH", body: JSON.stringify(payload) }),
+  listEligibleStudents: (params?: { q?: string; department_id?: string; class_name?: string; section?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.q) sp.set("q", params.q);
+    if (params?.department_id) sp.set("department_id", params.department_id);
+    if (params?.class_name) sp.set("class_name", params.class_name);
+    if (params?.section) sp.set("section", params.section);
+    const qs = sp.toString();
+    return apiFetch<EligibleStudentDto[]>(`/groups/eligible-students${qs ? `?${qs}` : ""}`);
+  },
+  listFacultyGuides: (departmentId?: string) =>
+    apiFetch<FacultyGuideDto[]>(departmentId ? `/groups/faculty-guides?department_id=${departmentId}` : "/groups/faculty-guides"),
+  saveGuidePreferences: (groupId: string, facultyIds: string[]) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/guide-preferences`, { method: "PUT", body: JSON.stringify({ faculty_ids: facultyIds }) }),
+  submitGroup: (groupId: string) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/submit`, { method: "POST", body: JSON.stringify({}) }),
+  updateDeadline: (groupId: string, payload: { edit_deadline: string; reopen: boolean; reason: string }) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/deadline`, { method: "PATCH", body: JSON.stringify(payload) }),
+  selectProposal: (groupId: string, payload: { proposal_id: string; comment?: string }) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/select-proposal`, { method: "POST", body: JSON.stringify(payload) }),
+  assignGuide: (groupId: string, payload: { faculty_id: string; is_primary?: boolean; reason?: string }) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/guide`, { method: "POST", body: JSON.stringify(payload) }),
+  hodDecision: (groupId: string, payload: { decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED"; reason?: string }) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/hod-decision`, { method: "POST", body: JSON.stringify(payload) }),
+  listPublicProjects: (params?: { q?: string; department_id?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.q) sp.set("q", params.q);
+    if (params?.department_id) sp.set("department_id", params.department_id);
+    const qs = sp.toString();
+    return apiFetch<ProjectDto[]>(`/projects/public${qs ? `?${qs}` : ""}`);
+  },
+  getSettings: () => apiFetch<ProposalSettingsDto>("/admin/settings"),
+  updateSettings: (payload: Partial<ProposalSettingsDto>) =>
+    apiFetch<ProposalSettingsDto>("/admin/settings", { method: "PATCH", body: JSON.stringify(payload) }),
 };

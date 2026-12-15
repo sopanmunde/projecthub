@@ -57,9 +57,11 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
+import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { DashboardStatCard } from "@/components/dashboard/shared/stat-card";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
@@ -318,6 +320,16 @@ function AdminDashboardInner() {
     >
       {activeView === "dashboard" && (
         <div className="space-y-4">
+          {overview && (
+            <AdmincnOverviewGrid
+              {...buildAdmincnOverviewProps({
+                roleLabel: "Admin",
+                overview,
+                groups,
+                projects,
+              })}
+            />
+          )}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
             <DashboardStatCard
               title="Total Students"

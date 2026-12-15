@@ -1,8 +1,11 @@
-﻿"""Authentication endpoints: student registration, access requests, login, and profile."""
+"""Authentication endpoints: student registration, access requests, login, and profile."""
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -124,3 +127,81 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
 @router.get("/me", response_model=UserPublic)
 def get_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> UserPublic:
     return serialize_user(db, current_user)
+
+
+class StudentProfileOut(BaseModel):
+    user_id: uuid.UUID
+    full_name: str
+    email: str
+    phone: str | None = None
+    college_name: str = "Prakalp Institute of Technology"
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
+    roll_number: str = ""
+    class_name: str | None = None
+    semester: str | None = None
+    section: str | None = None
+
+
+class StudentProfileUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    phone: str | None = Field(default=None, max_length=32)
+    college_name: str | None = Field(default=None, max_length=160)
+    department_id: uuid.UUID | None = None
+    roll_number: str | None = Field(default=None, max_length=64)
+    class_name: str | None = Field(default=None, max_length=32)
+    semester: str | None = Field(default=None, max_length=16)
+    section: str | None = Field(default=None, max_length=8)
+
+
+@router.get("/profile", response_model=StudentProfileOut)
+def get_my_profile(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> StudentProfileOut:
+    prof = db.scalar(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+    dept = db.get(Department, current_user.department_id) if current_user.department_id else None
+    return StudentProfileOut(
+        user_id=current_user.id,
+        full_name=current_user.full_name,
+        email=current_user.email,
+        phone=current_user.phone,
+        college_name=(prof.college_name if prof and prof.college_name else "Prakalp Institute of Technology"),
+        department_id=current_user.department_id,
+        department_name=dept.name if dept else None,
+        roll_number=prof.roll_number if prof else "",
+        class_name=prof.class_name if prof else None,
+        semester=prof.semester if prof else None,
+        section=prof.section if prof else None,
+    )
+
+
+@router.patch("/profile", response_model=StudentProfileOut)
+def update_my_profile(payload: StudentProfileUpdateRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> StudentProfileOut:
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+    if payload.phone is not None:
+        current_user.phone = payload.phone.strip()
+    if payload.department_id is not None:
+        if not db.get(Department, payload.department_id):
+            raise HTTPException(status_code=404, detail="Department not found.")
+        current_user.department_id = payload.department_id
+
+    prof = db.scalar(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+    if not prof:
+        prof = StudentProfile(user_id=current_user.id, roll_number=(payload.roll_number or "").strip(), department_id=current_user.department_id)
+        db.add(prof)
+        db.flush()
+    if payload.college_name is not None:
+        prof.college_name = payload.college_name.strip()
+    if payload.roll_number is not None:
+        prof.roll_number = payload.roll_number.strip()
+    if payload.department_id is not None:
+        prof.department_id = payload.department_id
+    if payload.class_name is not None:
+        prof.class_name = payload.class_name
+    if payload.semester is not None:
+        prof.semester = payload.semester
+    if payload.section is not None:
+        prof.section = payload.section
+
+    record_audit(db, actor_id=current_user.id, action="PROFILE_UPDATED", target_type="user", target_id=str(current_user.id))
+    db.commit()
+    return get_my_profile(current_user=current_user, db=db)

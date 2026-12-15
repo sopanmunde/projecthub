@@ -26,7 +26,15 @@ from app.models import (
     UserStatus,
 )
 from app.rbac import GLOBAL_SCOPE_ROLES
-from app.schemas import GroupMemberPublic, GroupPublic, GuideAllocationPublic, ProjectPublic, UserPublic
+from app.schemas import (
+    GroupMemberPublic,
+    GroupPublic,
+    GuideAllocationPublic,
+    GuidePreferencePublic,
+    ProjectPublic,
+    UserPublic,
+    WorkflowEventPublic,
+)
 from app.security import decode_access_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -149,9 +157,23 @@ def serialize_project(project: Project) -> ProjectPublic:
         id=project.id,
         group_id=project.group_id,
         group_name=project.group.name if project.group else None,
+        department_name=project.group.department.name if project.group and getattr(project.group, "department", None) else None,
         title=project.title,
         abstract=project.abstract,
         domain=project.domain,
+        preference_order=getattr(project, "preference_order", 1) or 1,
+        visibility=getattr(project, "visibility", "PRIVATE") or "PRIVATE",
+        is_selected=bool(getattr(project, "is_selected", False)),
+        pdf_file_name=getattr(project, "pdf_file_name", None),
+        pdf_file_size=getattr(project, "pdf_file_size", None),
+        pdf_uploaded_at=getattr(project, "pdf_uploaded_at", None),
+        duplicate_override_reason=getattr(project, "duplicate_override_reason", None),
+        guide_decision=getattr(project, "guide_decision", None),
+        guide_comment=getattr(project, "guide_comment", None),
+        guide_reviewed_at=getattr(project, "guide_reviewed_at", None),
+        hod_decision=getattr(project, "hod_decision", None),
+        hod_comment=getattr(project, "hod_comment", None),
+        hod_reviewed_at=getattr(project, "hod_reviewed_at", None),
         status=project.status.value if hasattr(project.status, "value") else str(project.status),
         guide_approved_by=project.guide_approved_by,
         hod_approved_by=project.hod_approved_by,
@@ -164,37 +186,87 @@ def serialize_group(group: Group) -> GroupPublic:
     return GroupPublic(
         id=group.id,
         name=group.name,
+        registration_id=getattr(group, "registration_id", None),
+        group_number=getattr(group, "group_number", None),
+        description=getattr(group, "description", None),
         join_code=group.join_code,
         department_id=group.department_id,
+        department_name=group.department.name if getattr(group, "department", None) else None,
         batch_id=group.batch_id,
+        academic_year_id=getattr(group, "academic_year_id", None),
+        project_cycle_id=getattr(group, "project_cycle_id", None),
+        class_name=getattr(group, "class_name", None),
+        semester=getattr(group, "semester", None),
+        section=getattr(group, "section", None),
         status=group.status.value if hasattr(group.status, "value") else str(group.status),
+        workflow_stage=getattr(group, "workflow_stage", "Draft") or "Draft",
+        final_decision=getattr(group, "final_decision", "Pending") or "Pending",
+        selected_proposal_id=getattr(group, "selected_proposal_id", None),
+        coordinator_comments=getattr(group, "coordinator_comments", None),
+        hod_decision_reason=getattr(group, "hod_decision_reason", None),
+        submitted_at=getattr(group, "submitted_at", None),
+        edit_deadline=getattr(group, "edit_deadline", None),
         max_members=group.max_members,
         leader_id=group.leader_id,
         members=[
             GroupMemberPublic(
-                id=m.id, group_id=m.group_id, user_id=m.user_id,
+                id=m.id,
+                group_id=m.group_id,
+                user_id=m.user_id,
                 first_name=m.user.full_name.split()[0] if m.user else "",
                 last_name=" ".join(m.user.full_name.split()[1:]) if m.user and len(m.user.full_name.split()) > 1 else "",
                 roll_no=m.user.student_profile.roll_number if m.user and m.user.student_profile else "",
                 email=m.user.email if m.user else "",
                 contact=m.user.phone or "" if m.user else "",
+                department_id=m.user.department_id if m.user else None,
+                department_name=m.user.department.name if m.user and getattr(m.user, "department", None) else None,
+                class_name=m.user.student_profile.class_name if m.user and m.user.student_profile else None,
+                semester=m.user.student_profile.semester if m.user and m.user.student_profile else None,
+                section=m.user.student_profile.section if m.user and m.user.student_profile else None,
                 is_leader=m.is_leader,
                 created_at=m.created_at,
             )
             for m in group.members
         ],
-        projects=[serialize_project(p) for p in group.projects],
+        projects=[serialize_project(p) for p in sorted(group.projects, key=lambda x: getattr(x, "preference_order", 1))],
         guide_allocations=[
             GuideAllocationPublic(
                 id=a.id,
                 group_id=a.group_id,
                 faculty_id=a.faculty_id,
                 faculty_name=a.faculty.full_name if getattr(a, "faculty", None) else None,
+                reason=getattr(a, "reason", None),
                 is_primary=a.is_primary,
                 approved_by_hod=a.approved_by_hod,
                 created_at=a.created_at,
             )
             for a in getattr(group, "guide_allocations", [])
+        ],
+        guide_preferences=[
+            GuidePreferencePublic(
+                id=gp.id,
+                group_id=gp.group_id,
+                faculty_id=gp.faculty_id,
+                faculty_name=gp.faculty.full_name if getattr(gp, "faculty", None) else None,
+                faculty_email=gp.faculty.email if getattr(gp, "faculty", None) else None,
+                department_name=gp.faculty.department.name if getattr(gp, "faculty", None) and getattr(gp.faculty, "department", None) else None,
+                preference_order=gp.preference_order,
+                created_at=gp.created_at,
+            )
+            for gp in sorted(getattr(group, "guide_preferences", []), key=lambda x: x.preference_order)
+        ],
+        workflow_events=[
+            WorkflowEventPublic(
+                id=ev.id,
+                group_id=ev.group_id,
+                project_id=ev.project_id,
+                actor_id=ev.actor_id,
+                stage=ev.stage,
+                action=ev.action,
+                comment=ev.comment,
+                created_at=ev.created_at,
+            )
+            for ev in getattr(group, "workflow_events", [])
         ],
         created_at=group.created_at,
     )
