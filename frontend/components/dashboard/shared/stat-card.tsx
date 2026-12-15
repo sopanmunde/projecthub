@@ -10,6 +10,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card";
+import { SquircleIcon, type IconTone } from "@/components/dashboard/shared/icon-badge";
 import { cn } from "@/lib/utils";
 
 interface DashboardStatCardProps {
@@ -17,6 +18,7 @@ interface DashboardStatCardProps {
   value: number | string;
   subtitle?: string;
   icon?: ComponentType<{ className?: string }>;
+  tone?: IconTone;
   trend?: { label?: string; value: number | string; positive: boolean };
   variant?: "default" | "primary" | "destructive" | "secondary" | "outline";
   className?: string;
@@ -27,6 +29,7 @@ export function DashboardStatCard({
   value,
   subtitle,
   icon: Icon,
+  tone = "emerald",
   trend,
   variant = "default",
   className,
@@ -46,9 +49,7 @@ export function DashboardStatCard({
         </CardDescription>
         {Icon && (
           <CardAction>
-            <div className="flex size-8 items-center justify-center rounded-md border bg-muted text-foreground">
-              <Icon className="size-4" />
-            </div>
+            <SquircleIcon icon={Icon} tone={variant === "destructive" ? "rose" : tone} size="sm" />
           </CardAction>
         )}
       </CardHeader>

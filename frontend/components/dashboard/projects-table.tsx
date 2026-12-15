@@ -8,10 +8,13 @@ import {
   CheckCircle2,
   Eye,
   FileText,
+  FolderKanban,
   Lock,
   Send,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -22,14 +25,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -39,10 +34,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmationDialog } from "@/components/dashboard/shared/confirmation-dialog";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
+import { SquircleIcon } from "@/components/dashboard/shared/icon-badge";
+import { PdfPreviewDialog } from "@/components/dashboard/shared/pdf-preview-dialog";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { apiFetch, type ProjectDto } from "@/lib/backend-client";
 import { hasAnyRole, type UserRole } from "@/lib/rbac";
@@ -178,10 +183,25 @@ export function ProjectsTable({
         </Button>
       ),
       cell: ({ row }) => (
-        <div className="max-w-[280px]">
-          <div className="truncate font-medium">{row.original.title}</div>
-          <div className="truncate text-xs text-muted-foreground">
-            {row.original.domain || "No domain"}
+        <div className="flex items-center gap-3 max-w-[300px]">
+          <SquircleIcon icon={FolderKanban} tone="blue" size="sm" />
+          <div className="min-w-0">
+            <div className="truncate font-medium">{row.original.title}</div>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="truncate">{row.original.domain || "General"}</span>
+              {row.original.visibility && (
+                <Badge
+                  variant="outline"
+                  className={
+                    row.original.visibility === "PUBLIC"
+                      ? "h-4 px-1.5 text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                      : "h-4 px-1.5 text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20"
+                  }
+                >
+                  {row.original.visibility}
+                </Badge>
+              )}
+            </div>
           </div>
         </div>
       ),
@@ -190,9 +210,10 @@ export function ProjectsTable({
       accessorKey: "group_name",
       header: "Group",
       cell: ({ row }) => (
-        <span className="text-sm font-medium">
-          {row.original.group_name ?? "—"}
-        </span>
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Users className="size-3.5 text-muted-foreground" />
+          <span>{row.original.group_name ?? "—"}</span>
+        </div>
       ),
     },
     {
@@ -284,16 +305,41 @@ export function ProjectsTable({
     },
   ];
 
+  function exportCsv() {
+    const headers = ["Title", "Group", "Domain", "Visibility", "Status", "Updated"];
+    const rows = filteredData.map((p) =>
+      [
+        `"${p.title.replace(/"/g, '""')}"`,
+        `"${(p.group_name ?? "").replace(/"/g, '""')}"`,
+        `"${(p.domain ?? "").replace(/"/g, '""')}"`,
+        p.visibility ?? "PRIVATE",
+        p.status,
+        new Date(p.updated_at).toLocaleDateString(),
+      ].join(",")
+    );
+    const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "project-proposals.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <Card className="shadow-xs">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base font-semibold">
-          <FileText className="size-4 text-primary" />
-          Project Proposals &amp; Review Ledger
-        </CardTitle>
-        <CardDescription>
-          Filter, inspect abstracts, submit drafts, and approve proposals
-        </CardDescription>
+        <div className="flex items-center gap-3">
+          <SquircleIcon icon={FileText} tone="emerald" size="sm" />
+          <div>
+            <CardTitle className="text-base font-semibold">
+              Project Proposals &amp; Review Ledger
+            </CardTitle>
+            <CardDescription>
+              Filter, inspect abstracts, preview PDFs, and review proposals
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
 
       <CardContent>
@@ -301,6 +347,9 @@ export function ProjectsTable({
           columns={columns}
           data={filteredData}
           enableGlobalSearch
+          enableRowSelection
+          enableColumnVisibility
+          onExportCsv={exportCsv}
           searchPlaceholder="Search title, domain, or group..."
           pageSize={10}
           emptyState={
@@ -342,87 +391,114 @@ export function ProjectsTable({
         />
       </CardContent>
 
-      <Dialog
+      <Sheet
         open={Boolean(selectedProject)}
         onOpenChange={(open) => !open && setSelectedProject(null)}
       >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{selectedProject?.title}</DialogTitle>
-            <DialogDescription>
-              Group: {selectedProject?.group_name ?? "—"} · Domain:{" "}
-              {selectedProject?.domain ?? "—"}
-            </DialogDescription>
-          </DialogHeader>
-          <ScrollArea className="max-h-[60vh] pr-4">
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="border-b px-6 py-4">
+            <SheetTitle className="text-base">{selectedProject?.title}</SheetTitle>
+            <SheetDescription className="text-xs">
+              Group: {selectedProject?.group_name ?? "—"} · Domain: {selectedProject?.domain ?? "—"}
+            </SheetDescription>
+          </SheetHeader>
+          <ScrollArea className="flex-1 px-6 py-4">
             <div className="space-y-4 text-sm">
+              <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-3">
+                <div className="flex items-center gap-2.5">
+                  <SquircleIcon icon={FileText} tone="emerald" size="sm" />
+                  <span className="text-xs font-medium">{selectedProject?.visibility ?? "PRIVATE"}</span>
+                </div>
+                {selectedProject && <StatusBadge status={selectedProject.status} />}
+              </div>
               <div>
-                <h4 className="mb-1 font-semibold">Submitted Abstract</h4>
-                <p className="whitespace-pre-wrap rounded-md border bg-muted/20 p-3 text-muted-foreground">
+                <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Submitted Abstract</h4>
+                <p className="whitespace-pre-wrap rounded-xl border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                   {selectedProject?.abstract}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <h4 className="font-semibold">Status:</h4>
-                {selectedProject && (
-                  <StatusBadge status={selectedProject.status} />
-                )}
-              </div>
+              {selectedProject && (
+                <div className="flex items-center justify-between rounded-xl border p-3">
+                  <span className="text-xs font-medium">Proposal PDF</span>
+                  <PdfPreviewDialog
+                    projectId={selectedProject.id}
+                    projectTitle={selectedProject.title}
+                    fileName={selectedProject.pdf_file_name}
+                    fileSize={selectedProject.pdf_file_size}
+                  />
+                </div>
+              )}
             </div>
           </ScrollArea>
-        </DialogContent>
-      </Dialog>
+          <SheetFooter className="border-t px-6 py-4">
+            <Button variant="outline" onClick={() => setSelectedProject(null)}>Close</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog
+      <Sheet
         open={Boolean(reviewTarget)}
         onOpenChange={(open) => !open && setReviewTarget(null)}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Review Proposal</DialogTitle>
-            <DialogDescription>{reviewTarget?.title}</DialogDescription>
-          </DialogHeader>
-          <FieldGroup className="gap-4">
-            <Field>
-              <FieldLabel>Decision Status</FieldLabel>
-              <Select
-                value={reviewStatus}
-                onValueChange={(val) => setReviewStatus(val)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeReviewOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="review-notes">Reviewer Notes</FieldLabel>
-              <Textarea
-                id="review-notes"
-                placeholder="Provide feedback or approval comments for the student group..."
-                value={reviewNotes}
-                onChange={(e) => setReviewNotes(e.target.value)}
-                rows={4}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="border-b px-6 py-4">
+            <SheetTitle className="text-base">Review Proposal</SheetTitle>
+            <SheetDescription className="text-xs">{reviewTarget?.title}</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+            {reviewTarget && (
+              <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-3">
+                <span className="text-xs font-medium">{reviewTarget.group_name ?? "Group"}</span>
+                <PdfPreviewDialog
+                  projectId={reviewTarget.id}
+                  projectTitle={reviewTarget.title}
+                  fileName={reviewTarget.pdf_file_name}
+                  fileSize={reviewTarget.pdf_file_size}
+                />
+              </div>
+            )}
+            <FieldGroup className="gap-4">
+              <Field>
+                <FieldLabel className="text-xs">Decision Status</FieldLabel>
+                <Select
+                  value={reviewStatus}
+                  onValueChange={(val) => setReviewStatus(val)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeReviewOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="review-notes" className="text-xs">Reviewer Notes</FieldLabel>
+                <Textarea
+                  id="review-notes"
+                  placeholder="Provide feedback or approval comments for the student group..."
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  rows={5}
+                />
+              </Field>
+            </FieldGroup>
+          </div>
+          <SheetFooter className="border-t px-6 py-4 sm:flex-row sm:justify-end sm:gap-2">
             <Button variant="outline" onClick={() => setReviewTarget(null)}>
               Cancel
             </Button>
             <Button onClick={handleReviewSave} disabled={savingReview}>
               {savingReview && <Spinner className="mr-2 size-4" />}
-              Save Verdict
+              Save changes
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       <ConfirmationDialog
         open={Boolean(lockTarget)}

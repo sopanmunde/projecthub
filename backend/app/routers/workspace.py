@@ -26,22 +26,27 @@ from app.deps import (
 from app.models import (
     AcademicYear,
     Announcement,
+    Attendance,
     Batch,
     Department,
     Evaluation,
+    ExportLog,
     Feedback,
     Group,
     GroupMember,
     GroupStatus,
     GuideAllocation,
+    MarksVisibility,
     MeetingLog,
     Milestone,
     Notification,
     NotificationStatus,
+    PrincipalQuery,
     Project,
     ProjectStatus,
     Result,
     Review,
+    ReviewRound,
     ReviewStatus,
     Role,
     RubricTemplate,
@@ -49,6 +54,17 @@ from app.models import (
     Task,
     User,
     UserRoleAssignment,
+)
+from app.schemas import (
+    AttendanceOut,
+    AttendanceSubmitRequest,
+    ExportLogCreateRequest,
+    ExportLogOut,
+    PrincipalQueryCreateRequest,
+    PrincipalQueryOut,
+    PrincipalQueryRespondRequest,
+    ReviewRoundCreateRequest,
+    ReviewRoundOut,
 )
 from app.rbac import GLOBAL_SCOPE_ROLES
 from app.workspace_schemas import (
@@ -1224,6 +1240,8 @@ def list_marks(
 
     role_set = set(get_role_names(db, current_user))
     is_only_student = role_set == {"STUDENT"}
+    vis_rows = list(db.scalars(select(MarksVisibility)).all())
+    vis_by_dept = {v.department_id: v.is_visible for v in vis_rows}
 
     reviews_by_proj: dict[uuid.UUID, list[Review]] = {}
     for rv in reviews:
@@ -1241,7 +1259,13 @@ def list_marks(
         for rv in reviews_by_proj.get(p.id, []):
             proj_evals.extend(evals_by_review.get(rv.id, []))
         res = results.get(p.id)
-        marks_visible = (not is_only_student) or bool(res and res.published_at is not None)
+        dept_vis = vis_by_dept.get(dept_id, vis_by_dept.get(None, None))
+        if not is_only_student:
+            marks_visible = True
+        elif dept_vis is not None:
+            marks_visible = bool(dept_vis and res and res.published_at is not None) if res and res.published_at else bool(dept_vis)
+        else:
+            marks_visible = bool(res and res.published_at is not None)
         out.append(
             ProjectMarksOut(
                 project_id=p.id,
@@ -1786,3 +1810,279 @@ def get_analytics(
         department_metrics=overview.departments_summary,
         rows=rows,
     )
+
+
+# ---------------------------------------------------------------------------
+# Review Rounds, Individual Attendance, Principal Queries, Export Logs
+# ---------------------------------------------------------------------------
+
+
+@router.get("/review-rounds", response_model=list[ReviewRoundOut])
+def list_review_rounds(
+    current_user: User = Depends(require_permission("reviews.read")),
+    db: Session = Depends(get_db),
+) -> list[ReviewRoundOut]:
+    scoped_depts = get_scoped_department_ids(db, current_user)
+    stmt = select(ReviewRound).order_by(ReviewRound.round_number.asc(), ReviewRound.created_at.desc())
+    if scoped_depts is not None:
+        stmt = stmt.where((ReviewRound.department_id.in_(scoped_depts)) | (ReviewRound.department_id.is_(None)))
+    rows = list(db.scalars(stmt).all())
+    return [ReviewRoundOut.model_validate(r) for r in rows]
+
+
+@router.post("/review-rounds", response_model=ReviewRoundOut, status_code=status.HTTP_201_CREATED)
+def create_review_round(
+    payload: ReviewRoundCreateRequest,
+    current_user: User = Depends(require_permission("reviews.manage")),
+    db: Session = Depends(get_db),
+) -> ReviewRoundOut:
+    dept_id = payload.department_id or current_user.department_id
+    if dept_id:
+        assert_department_scope(db, current_user, dept_id)
+    rr = ReviewRound(
+        name=payload.name.strip(),
+        round_number=payload.round_number,
+        department_id=dept_id,
+        academic_year_id=payload.academic_year_id,
+        max_marks=payload.max_marks,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        instructions=payload.instructions.strip() if payload.instructions else None,
+        created_by=current_user.id,
+    )
+    db.add(rr)
+    record_audit(db, actor_id=current_user.id, action="REVIEW_ROUND_CREATED", target_type="review_round", target_id=rr.name, new_value={"round_number": rr.round_number, "max_marks": rr.max_marks})
+    db.commit()
+    db.refresh(rr)
+    return ReviewRoundOut.model_validate(rr)
+
+
+@router.get("/reviews/{review_id}/attendance", response_model=list[AttendanceOut])
+def get_review_attendance(
+    review_id: uuid.UUID,
+    current_user: User = Depends(require_permission("reviews.read")),
+    db: Session = Depends(get_db),
+) -> list[AttendanceOut]:
+    review = db.get(Review, review_id)
+    if not review:
+        raise HTTPException(status_code=404, detail="Review not found.")
+    names = _user_names_map(db)
+    rows = list(db.scalars(select(Attendance).where(Attendance.review_id == review_id)).all())
+    return [
+        AttendanceOut(
+            id=a.id,
+            review_id=a.review_id,
+            student_id=a.student_id,
+            student_name=names.get(a.student_id),
+            status=a.status,
+            remarks=a.remarks,
+            marked_at=a.marked_at,
+        )
+        for a in rows
+    ]
+
+
+@router.post("/reviews/{review_id}/attendance", response_model=list[AttendanceOut])
+def submit_review_attendance(
+    review_id: uuid.UUID,
+    payload: AttendanceSubmitRequest,
+    current_user: User = Depends(require_permission("marks.manage")),
+    db: Session = Depends(get_db),
+) -> list[AttendanceOut]:
+    review = db.get(Review, review_id)
+    if not review:
+        raise HTTPException(status_code=404, detail="Review not found.")
+    now = datetime.now(timezone.utc)
+    for entry in payload.entries:
+        existing = db.scalar(
+            select(Attendance).where(
+                Attendance.review_id == review_id,
+                Attendance.student_id == entry.student_id,
+            )
+        )
+        if existing:
+            existing.status = entry.status
+            existing.remarks = entry.remarks
+            existing.marked_by = current_user.id
+            existing.marked_at = now
+        else:
+            db.add(
+                Attendance(
+                    review_id=review_id,
+                    student_id=entry.student_id,
+                    status=entry.status,
+                    remarks=entry.remarks,
+                    marked_by=current_user.id,
+                    marked_at=now,
+                )
+            )
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="ATTENDANCE_RECORDED",
+        target_type="review",
+        target_id=str(review_id),
+        new_value={"count": len(payload.entries)},
+    )
+    db.commit()
+    return get_review_attendance(review_id=review_id, current_user=current_user, db=db)
+
+
+@router.get("/queries", response_model=list[PrincipalQueryOut])
+def list_principal_queries(
+    current_user: User = Depends(require_permission("queries.read")),
+    db: Session = Depends(get_db),
+) -> list[PrincipalQueryOut]:
+    names = _user_names_map(db)
+    depts = {d.id: d.name for d in db.scalars(select(Department)).all()}
+    role_set = set(get_role_names(db, current_user))
+    stmt = select(PrincipalQuery).order_by(PrincipalQuery.created_at.desc())
+    if "PRINCIPAL" not in role_set and "ADMIN" not in role_set:
+        scoped_depts = get_scoped_department_ids(db, current_user)
+        if scoped_depts is not None:
+            stmt = stmt.where(
+                (PrincipalQuery.target_user_id == current_user.id)
+                | (PrincipalQuery.department_id.in_(scoped_depts or [uuid.UUID(int=0)]))
+            )
+        else:
+            stmt = stmt.where(PrincipalQuery.target_user_id == current_user.id)
+    rows = list(db.scalars(stmt).all())
+    return [
+        PrincipalQueryOut(
+            id=q.id,
+            created_by=q.created_by,
+            created_by_name=names.get(q.created_by),
+            target_user_id=q.target_user_id,
+            target_user_name=names.get(q.target_user_id) if q.target_user_id else None,
+            department_id=q.department_id,
+            department_name=depts.get(q.department_id) if q.department_id else None,
+            group_id=q.group_id,
+            subject=q.subject,
+            message=q.message,
+            status=q.status,
+            response=q.response,
+            responded_by=q.responded_by,
+            responded_by_name=names.get(q.responded_by) if q.responded_by else None,
+            responded_at=q.responded_at,
+            created_at=q.created_at,
+        )
+        for q in rows
+    ]
+
+
+@router.post("/queries", response_model=PrincipalQueryOut, status_code=status.HTTP_201_CREATED)
+def create_principal_query(
+    payload: PrincipalQueryCreateRequest,
+    current_user: User = Depends(require_permission("queries.manage")),
+    db: Session = Depends(get_db),
+) -> PrincipalQueryOut:
+    pq = PrincipalQuery(
+        created_by=current_user.id,
+        target_user_id=payload.target_user_id,
+        department_id=payload.department_id,
+        group_id=payload.group_id,
+        subject=payload.subject.strip(),
+        message=payload.message.strip(),
+        status="OPEN",
+    )
+    db.add(pq)
+    db.flush()
+    if payload.target_user_id:
+        db.add(
+            Notification(
+                user_id=payload.target_user_id,
+                title=f"Principal Query: {pq.subject}",
+                body=pq.message,
+                status=NotificationStatus.UNREAD,
+            )
+        )
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="PRINCIPAL_QUERY_CREATED",
+        target_type="principal_query",
+        target_id=str(pq.id),
+        new_value={"subject": pq.subject, "target_user_id": str(payload.target_user_id) if payload.target_user_id else None},
+    )
+    db.commit()
+    return list_principal_queries(current_user=current_user, db=db)[0]
+
+
+@router.post("/queries/{query_id}/respond", response_model=PrincipalQueryOut)
+def respond_principal_query(
+    query_id: uuid.UUID,
+    payload: PrincipalQueryRespondRequest,
+    current_user: User = Depends(require_permission("queries.read")),
+    db: Session = Depends(get_db),
+) -> PrincipalQueryOut:
+    pq = db.get(PrincipalQuery, query_id)
+    if not pq:
+        raise HTTPException(status_code=404, detail="Query not found.")
+    pq.response = payload.response.strip()
+    pq.responded_by = current_user.id
+    pq.responded_at = datetime.now(timezone.utc)
+    pq.status = "RESPONDED"
+    db.add(
+        Notification(
+            user_id=pq.created_by,
+            title=f"Response to Query: {pq.subject}",
+            body=f"{current_user.full_name} responded: {pq.response}",
+            status=NotificationStatus.UNREAD,
+        )
+    )
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="PRINCIPAL_QUERY_RESPONDED",
+        target_type="principal_query",
+        target_id=str(pq.id),
+        new_value={"status": "RESPONDED"},
+    )
+    db.commit()
+    names = _user_names_map(db)
+    depts = {d.id: d.name for d in db.scalars(select(Department)).all()}
+    return PrincipalQueryOut(
+        id=pq.id,
+        created_by=pq.created_by,
+        created_by_name=names.get(pq.created_by),
+        target_user_id=pq.target_user_id,
+        target_user_name=names.get(pq.target_user_id) if pq.target_user_id else None,
+        department_id=pq.department_id,
+        department_name=depts.get(pq.department_id) if pq.department_id else None,
+        group_id=pq.group_id,
+        subject=pq.subject,
+        message=pq.message,
+        status=pq.status,
+        response=pq.response,
+        responded_by=pq.responded_by,
+        responded_by_name=names.get(pq.responded_by) if pq.responded_by else None,
+        responded_at=pq.responded_at,
+        created_at=pq.created_at,
+    )
+
+
+@router.post("/exports/log", response_model=ExportLogOut, status_code=status.HTTP_201_CREATED)
+def log_export_action(
+    payload: ExportLogCreateRequest,
+    current_user: User = Depends(require_permission("reports.read")),
+    db: Session = Depends(get_db),
+) -> ExportLogOut:
+    row = ExportLog(
+        user_id=current_user.id,
+        export_type=payload.export_type.strip(),
+        file_format=payload.file_format,
+        filters=payload.filters,
+        record_count=payload.record_count,
+    )
+    db.add(row)
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="REPORT_EXPORTED",
+        target_type="export_log",
+        target_id=payload.export_type,
+        new_value={"format": payload.file_format, "count": payload.record_count},
+    )
+    db.commit()
+    db.refresh(row)
+    return ExportLogOut.model_validate(row)

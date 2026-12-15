@@ -543,6 +543,8 @@ export interface FacultyGuideDto {
   department_id?: string | null;
   department_name?: string | null;
   assigned_groups_count: number;
+  max_groups?: number;
+  remaining_capacity?: number;
 }
 
 export interface StudentProfileDto {
@@ -624,4 +626,185 @@ export const registrationApi = {
   getSettings: () => apiFetch<ProposalSettingsDto>("/admin/settings"),
   updateSettings: (payload: Partial<ProposalSettingsDto>) =>
     apiFetch<ProposalSettingsDto>("/admin/settings", { method: "PATCH", body: JSON.stringify(payload) }),
+};
+
+export interface UploadErrorDto {
+  id: string;
+  row_number: number;
+  field_name?: string | null;
+  error_message: string;
+  raw_row?: Record<string, unknown> | null;
+}
+
+export interface DuplicateCandidateDto {
+  id: string;
+  row_number: number;
+  existing_user_id?: string | null;
+  existing_name?: string | null;
+  existing_email?: string | null;
+  existing_roll_number?: string | null;
+  incoming_data: Record<string, unknown>;
+  match_reasons: string[];
+  resolution_status: string;
+  resolution_note?: string | null;
+}
+
+export interface UploadBatchDto {
+  id: string;
+  import_type: "STUDENT" | "FACULTY";
+  file_name: string;
+  academic_year_id?: string | null;
+  status: string;
+  total_rows: number;
+  valid_rows: number;
+  invalid_rows: number;
+  duplicate_rows: number;
+  inserted_rows: number;
+  updated_rows: number;
+  failed_rows: number;
+  created_at: string;
+  completed_at?: string | null;
+}
+
+export interface UploadBatchDetailDto extends UploadBatchDto {
+  preview_rows: Record<string, unknown>[];
+  errors: UploadErrorDto[];
+  duplicates: DuplicateCandidateDto[];
+}
+
+export interface MarksVisibilityDto {
+  id: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  academic_year_id?: string | null;
+  is_visible: boolean;
+  hod_requested_by?: string | null;
+  hod_requested_at?: string | null;
+  hod_request_note?: string | null;
+  updated_at: string;
+}
+
+export interface GuideAutoAssignSuggestionDto {
+  group_id: string;
+  group_name: string;
+  suggested_faculty_id?: string | null;
+  suggested_faculty_name?: string | null;
+  current_load: number;
+  max_groups: number;
+  preference_rank?: number | null;
+  reason: string;
+}
+
+export interface ReviewRoundDto {
+  id: string;
+  name: string;
+  round_number: number;
+  department_id?: string | null;
+  academic_year_id?: string | null;
+  max_marks: number;
+  start_date?: string | null;
+  end_date?: string | null;
+  instructions?: string | null;
+  created_at: string;
+}
+
+export interface AttendanceDto {
+  id: string;
+  review_id: string;
+  student_id: string;
+  student_name?: string | null;
+  status: "PRESENT" | "ABSENT";
+  remarks?: string | null;
+  marked_at: string;
+}
+
+export interface PrincipalQueryDto {
+  id: string;
+  created_by: string;
+  created_by_name?: string | null;
+  target_user_id?: string | null;
+  target_user_name?: string | null;
+  department_id?: string | null;
+  department_name?: string | null;
+  group_id?: string | null;
+  subject: string;
+  message: string;
+  status: string;
+  response?: string | null;
+  responded_by?: string | null;
+  responded_by_name?: string | null;
+  responded_at?: string | null;
+  created_at: string;
+}
+
+export const cpmsApi = {
+  previewErpImport: async (formData: FormData): Promise<UploadBatchDetailDto> => {
+    const res = await fetch("/api/backend/admin/imports/preview", {
+      method: "POST",
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Preview failed" }));
+      throw new Error(err.detail || "Preview failed");
+    }
+    return res.json();
+  },
+  listImportBatches: () => apiFetch<UploadBatchDto[]>("/admin/imports/batches"),
+  getImportBatch: (batchId: string) => apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}`),
+  resolveDuplicate: (candidateId: string, payload: { action: "MERGE" | "SKIP" | "CREATE_NEW"; note?: string }) =>
+    apiFetch<DuplicateCandidateDto>(`/admin/imports/duplicates/${candidateId}/resolve`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  confirmImportBatch: (batchId: string) =>
+    apiFetch<UploadBatchDto>(`/admin/imports/batches/${batchId}/confirm`, { method: "POST", body: JSON.stringify({}) }),
+  updateFacultyProfile: (userId: string, payload: { faculty_code?: string; designation?: string; employment_status?: string; max_groups: number }) =>
+    apiFetch<{ id: string; user_id: string; max_groups: number }>(`/admin/faculty/${userId}/profile`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  listMarksVisibility: () => apiFetch<MarksVisibilityDto[]>("/admin/marks-visibility"),
+  requestMarksVisibility: (payload: { department_id?: string | null; academic_year_id?: string | null; note: string }) =>
+    apiFetch<MarksVisibilityDto>("/admin/marks-visibility/request", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  toggleMarksVisibility: (visibilityId: string, isVisible: boolean) =>
+    apiFetch<MarksVisibilityDto>(`/admin/marks-visibility/${visibilityId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_visible: isVisible }),
+    }),
+  autoAssignSuggest: (groupIds: string[] = []) =>
+    apiFetch<GuideAutoAssignSuggestionDto[]>("/groups/auto-assign-suggest", {
+      method: "POST",
+      body: JSON.stringify({ group_ids: groupIds }),
+    }),
+  listReviewRounds: () => apiFetch<ReviewRoundDto[]>("/workspace/review-rounds"),
+  createReviewRound: (payload: { name: string; round_number: number; max_marks: number; start_date?: string | null; end_date?: string | null; instructions?: string | null }) =>
+    apiFetch<ReviewRoundDto>("/workspace/review-rounds", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getReviewAttendance: (reviewId: string) => apiFetch<AttendanceDto[]>(`/workspace/reviews/${reviewId}/attendance`),
+  submitReviewAttendance: (reviewId: string, entries: { student_id: string; status: "PRESENT" | "ABSENT"; remarks?: string }[]) =>
+    apiFetch<AttendanceDto[]>(`/workspace/reviews/${reviewId}/attendance`, {
+      method: "POST",
+      body: JSON.stringify({ entries }),
+    }),
+  listPrincipalQueries: () => apiFetch<PrincipalQueryDto[]>("/workspace/queries"),
+  createPrincipalQuery: (payload: { target_user_id?: string | null; department_id?: string | null; group_id?: string | null; subject: string; message: string }) =>
+    apiFetch<PrincipalQueryDto>("/workspace/queries", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  respondPrincipalQuery: (queryId: string, response: string) =>
+    apiFetch<PrincipalQueryDto>(`/workspace/queries/${queryId}/respond`, {
+      method: "POST",
+      body: JSON.stringify({ response }),
+    }),
+  logExport: (payload: { export_type: string; file_format: "CSV" | "PDF" | "EXCEL" | "JSON"; record_count: number }) =>
+    apiFetch<{ id: string }>("/workspace/exports/log", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

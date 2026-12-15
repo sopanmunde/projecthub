@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -344,3 +345,205 @@ class MemberCreateRequest(BaseModel):
     email: EmailStr | None = None
     user_id: uuid.UUID | None = None
     contact: str = Field(default="", max_length=32)
+
+
+class FacultyProfileUpdateRequest(BaseModel):
+    faculty_code: str | None = Field(default=None, max_length=64)
+    designation: str | None = Field(default=None, max_length=100)
+    employment_status: str | None = Field(default=None, max_length=40)
+    max_groups: int = Field(default=4, ge=1, le=20)
+
+
+class FacultyProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    user_id: uuid.UUID
+    faculty_code: str | None = None
+    designation: str | None = None
+    employment_status: str
+    max_groups: int
+
+
+class UploadErrorOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    row_number: int
+    field_name: str | None = None
+    error_message: str
+    raw_row: dict | None = None
+
+
+class DuplicateCandidateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    row_number: int
+    existing_user_id: uuid.UUID | None = None
+    existing_name: str | None = None
+    existing_email: str | None = None
+    existing_roll_number: str | None = None
+    incoming_data: dict
+    match_reasons: list[str]
+    resolution_status: str
+    resolution_note: str | None = None
+
+
+class DuplicateResolveRequest(BaseModel):
+    action: Literal["MERGE", "SKIP", "CREATE_NEW"]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class UploadBatchOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    import_type: str
+    file_name: str
+    academic_year_id: uuid.UUID | None = None
+    status: str
+    total_rows: int
+    valid_rows: int
+    invalid_rows: int
+    duplicate_rows: int
+    inserted_rows: int
+    updated_rows: int
+    failed_rows: int
+    created_at: datetime
+    completed_at: datetime | None = None
+
+
+class UploadBatchDetailOut(UploadBatchOut):
+    preview_rows: list[dict] = []
+    errors: list[UploadErrorOut] = []
+    duplicates: list[DuplicateCandidateOut] = []
+
+
+class MarksVisibilityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
+    academic_year_id: uuid.UUID | None = None
+    is_visible: bool
+    hod_requested_by: uuid.UUID | None = None
+    hod_requested_at: datetime | None = None
+    hod_request_note: str | None = None
+    updated_at: datetime
+
+
+class MarksVisibilityRequest(BaseModel):
+    department_id: uuid.UUID | None = None
+    academic_year_id: uuid.UUID | None = None
+    note: str = Field(min_length=3, max_length=500)
+
+
+class MarksVisibilityUpdate(BaseModel):
+    is_visible: bool
+
+
+class GuideAutoAssignRequest(BaseModel):
+    group_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class GuideAutoAssignSuggestionOut(BaseModel):
+    group_id: uuid.UUID
+    group_name: str
+    suggested_faculty_id: uuid.UUID | None = None
+    suggested_faculty_name: str | None = None
+    current_load: int = 0
+    max_groups: int = 4
+    preference_rank: int | None = None
+    reason: str
+
+
+class ReviewRoundCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    round_number: int = Field(default=1, ge=1, le=10)
+    department_id: uuid.UUID | None = None
+    academic_year_id: uuid.UUID | None = None
+    max_marks: int = Field(default=100, ge=10, le=500)
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    instructions: str | None = Field(default=None, max_length=2000)
+
+
+class ReviewRoundOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    round_number: int
+    department_id: uuid.UUID | None = None
+    academic_year_id: uuid.UUID | None = None
+    max_marks: int
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    instructions: str | None = None
+    created_at: datetime
+
+
+class AttendanceEntryIn(BaseModel):
+    student_id: uuid.UUID
+    status: Literal["PRESENT", "ABSENT"]
+    remarks: str | None = Field(default=None, max_length=255)
+
+
+class AttendanceSubmitRequest(BaseModel):
+    entries: list[AttendanceEntryIn] = Field(min_length=1)
+
+
+class AttendanceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    review_id: uuid.UUID
+    student_id: uuid.UUID
+    student_name: str | None = None
+    status: str
+    remarks: str | None = None
+    marked_at: datetime
+
+
+class PrincipalQueryCreateRequest(BaseModel):
+    target_user_id: uuid.UUID | None = None
+    department_id: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
+    subject: str = Field(min_length=3, max_length=200)
+    message: str = Field(min_length=5, max_length=4000)
+
+
+class PrincipalQueryRespondRequest(BaseModel):
+    response: str = Field(min_length=2, max_length=4000)
+
+
+class PrincipalQueryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    created_by: uuid.UUID
+    created_by_name: str | None = None
+    target_user_id: uuid.UUID | None = None
+    target_user_name: str | None = None
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
+    group_id: uuid.UUID | None = None
+    subject: str
+    message: str
+    status: str
+    response: str | None = None
+    responded_by: uuid.UUID | None = None
+    responded_by_name: str | None = None
+    responded_at: datetime | None = None
+    created_at: datetime
+
+
+class ExportLogCreateRequest(BaseModel):
+    export_type: str = Field(min_length=2, max_length=64)
+    file_format: Literal["CSV", "PDF", "EXCEL", "JSON"]
+    filters: dict | None = None
+    record_count: int = Field(default=0, ge=0)
+
+
+class ExportLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    user_id: uuid.UUID | None = None
+    export_type: str
+    file_format: str
+    record_count: int
+    created_at: datetime

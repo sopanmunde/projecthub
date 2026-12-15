@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { BadgeCheck, ChevronsUpDown, LogOut, ShieldCheck } from "lucide-react";
+import { BadgeCheck, ChevronsUpDown, LogOut, ShieldCheck, ArrowRightLeft } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -20,13 +20,14 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { ROLE_LABELS, type UserRole } from "@/lib/rbac";
+import { getRoleHome, ROLE_LABELS, type UserRole } from "@/lib/rbac";
 
 interface NavUserProps {
   user?: {
     name?: string | null;
     email?: string | null;
     role?: UserRole;
+    roles?: UserRole[];
   };
 }
 
@@ -96,6 +97,24 @@ export function NavUser({ user }: NavUserProps) {
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
+            {user?.roles && user.roles.length > 1 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  Switch Role Workspace
+                </DropdownMenuLabel>
+                <DropdownMenuGroup>
+                  {user.roles.map((r) => (
+                    <DropdownMenuItem key={r} asChild>
+                      <Link href={getRoleHome(r)}>
+                        <ArrowRightLeft className="mr-2 size-3.5" />
+                        {ROLE_LABELS[r]}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => signOut({ callbackUrl: "/sign-in" })}

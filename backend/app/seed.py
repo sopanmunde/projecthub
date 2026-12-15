@@ -109,11 +109,57 @@ def _assign_role(db: Session, user: User, role: Role, department: Department | N
     db.add(UserRoleAssignment(user_id=user.id, role_id=role.id, department_id=department.id if department else None, is_primary=primary))
 
 
+DEFAULT_DEPARTMENTS: tuple[tuple[str, str], ...] = (
+    ("CSE", "Computer Science and Engineering"),
+    ("CE", "Computer Engineering"),
+    ("IT", "Information Technology"),
+    ("AI", "Artificial Intelligence"),
+    ("AIDS", "Artificial Intelligence and Data Science"),
+    ("AIML", "Artificial Intelligence and Machine Learning"),
+    ("CSBS", "Computer Science and Business Systems"),
+    ("ECE", "Electronics and Communication Engineering"),
+    ("ENTC", "Electronics and Telecommunication Engineering"),
+    ("ECM", "Electronics and Computer Engineering"),
+    ("EE", "Electrical Engineering"),
+    ("EEE", "Electrical and Electronics Engineering"),
+    ("EIE", "Electronics and Instrumentation Engineering"),
+    ("ME", "Mechanical Engineering"),
+    ("MCT", "Mechatronics Engineering"),
+    ("ARB", "Automation and Robotics"),
+    ("AU", "Automobile Engineering"),
+    ("IPE", "Industrial and Production Engineering"),
+    ("CIV", "Civil Engineering"),
+    ("EV", "Environmental Engineering"),
+    ("CH", "Chemical Engineering"),
+    ("MMT", "Metallurgical and Materials Engineering"),
+    ("MIN", "Mining Engineering"),
+    ("BT", "Biotechnology"),
+    ("BM", "Biomedical Engineering"),
+    ("AG", "Agricultural Engineering"),
+    ("AE", "Aeronautical Engineering"),
+    ("AO", "Aerospace Engineering"),
+)
+
+
+def ensure_departments(db: Session) -> None:
+    existing = list(db.scalars(select(Department)).all())
+    existing_codes = {d.code.strip().upper() for d in existing}
+    existing_names = {d.name.strip().lower() for d in existing}
+    for code, name in DEFAULT_DEPARTMENTS:
+        if code.upper() in existing_codes or name.lower() in existing_names:
+            continue
+        db.add(Department(name=name, code=code))
+        existing_codes.add(code.upper())
+        existing_names.add(name.lower())
+    db.flush()
+
+
 def seed_demo_data(db: Session) -> None:
     roles = ensure_rbac(db)
     ensure_default_settings(db)
     existing = db.scalar(select(User).where(User.email == "admin@prakalp.edu"))
     if existing:
+        ensure_departments(db)
         db.commit()
         return
 

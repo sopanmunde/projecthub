@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useState } from "react";
-import { Megaphone, Send } from "lucide-react";
+import { BellRing, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
+import { SquircleIcon, type IconTone } from "@/components/dashboard/shared/icon-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,6 @@ import {
   ItemFooter,
   ItemGroup,
   ItemHeader,
-  ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -115,14 +115,14 @@ export function AnnouncementsPanel({
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
       {canPost && (
         <Card className="lg:col-span-5 shadow-xs">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Megaphone className="size-4 text-primary" />
-              New Announcement
-            </CardTitle>
-            <CardDescription>
-              Broadcast an official notice to the institution, department, or batch.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-center gap-3 space-y-0">
+            <SquircleIcon icon={Megaphone} tone="blue" size="md" />
+            <div>
+              <CardTitle className="text-base">New Announcement</CardTitle>
+              <CardDescription>
+                Broadcast an official notice to the institution, department, or batch.
+              </CardDescription>
+            </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handlePost}>
@@ -224,31 +224,43 @@ export function AnnouncementsPanel({
             />
           ) : (
             <ScrollArea className="max-h-[420px]">
-              <ItemGroup className="rounded-lg border">
-                {announcements.map((a, idx) => (
-                  <React.Fragment key={a.id}>
-                    <Item size="sm">
+              <ItemGroup className="rounded-xl border divide-y">
+                {announcements.map((a) => {
+                  const scopeTone: IconTone =
+                    a.scope === "DEPARTMENT"
+                      ? "emerald"
+                      : a.scope === "BATCH"
+                        ? "violet"
+                        : "blue";
+                  const badgeClass =
+                    a.scope === "DEPARTMENT"
+                      ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/20"
+                      : a.scope === "BATCH"
+                        ? "bg-violet-500/15 text-violet-500 border-violet-500/20"
+                        : "bg-blue-500/15 text-blue-500 border-blue-500/20";
+                  return (
+                    <Item key={a.id} size="sm" className="items-start gap-3 p-4">
+                      <SquircleIcon icon={BellRing} tone={scopeTone} size="sm" />
                       <ItemContent>
                         <ItemHeader>
-                          <ItemTitle>{a.title}</ItemTitle>
-                          <Badge variant="outline" className="shrink-0 text-xs">
+                          <ItemTitle className="text-sm font-semibold">{a.title}</ItemTitle>
+                          <Badge variant="outline" className={`shrink-0 text-xs ${badgeClass}`}>
                             {a.scope}
                             {a.department_name ? ` · ${a.department_name}` : ""}
                             {a.batch_name ? ` · ${a.batch_name}` : ""}
                           </Badge>
                         </ItemHeader>
-                        <ItemDescription className="line-clamp-none whitespace-pre-wrap text-xs">
+                        <ItemDescription className="line-clamp-none whitespace-pre-wrap text-xs leading-relaxed">
                           {a.body}
                         </ItemDescription>
-                        <ItemFooter className="pt-1 text-xs text-muted-foreground">
+                        <ItemFooter className="pt-1.5 text-[11px] text-muted-foreground">
                           <span>By {a.author_name ?? "System"}</span>
                           <span>{new Date(a.created_at).toLocaleString()}</span>
                         </ItemFooter>
                       </ItemContent>
                     </Item>
-                    {idx < announcements.length - 1 && <ItemSeparator />}
-                  </React.Fragment>
-                ))}
+                  );
+                })}
               </ItemGroup>
             </ScrollArea>
           )}

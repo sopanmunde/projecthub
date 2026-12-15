@@ -32,6 +32,7 @@ import {
   ReviewsSchedulePanel,
 } from "@/components/dashboard/services/academic-workflow-panels";
 import { AnnouncementsPanel } from "@/components/dashboard/services/announcements-panel";
+import { PrincipalQueriesPanel } from "@/components/dashboard/services/principal-queries-panel";
 import {
   apiFetch,
   registrationApi,
@@ -267,13 +268,16 @@ function CoordinatorDashboardInner() {
       )}
 
       {activeView === "announcements" && (
-        <AnnouncementsPanel
-          announcements={announcements}
-          canPost
-          departmentId={overview?.department_id}
-          batchId={overview?.batch_id}
-          onRefresh={() => loadData(true)}
-        />
+        <div className="space-y-6">
+          <PrincipalQueriesPanel />
+          <AnnouncementsPanel
+            announcements={announcements}
+            canPost
+            departmentId={overview?.department_id}
+            batchId={overview?.batch_id}
+            onRefresh={() => loadData(true)}
+          />
+        </div>
       )}
     </RolePageShell>
   );

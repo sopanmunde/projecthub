@@ -43,6 +43,7 @@ import {
   MarksPipelinePanel,
   ReviewsSchedulePanel,
 } from "@/components/dashboard/services/academic-workflow-panels";
+import { MarksVisibilityPanel } from "@/components/dashboard/services/marks-visibility-panel";
 import { AnalyticsReportsPanel } from "@/components/dashboard/services/analytics-reports-panel";
 import {
   apiFetch,
@@ -595,11 +596,17 @@ function HodDashboardInner() {
       )}
 
       {activeView === "marks" && (
-        <MarksPipelinePanel
-          marks={marks}
-          mode="hod"
-          onRefresh={() => loadData(true)}
-        />
+        <div className="space-y-6">
+          <MarksVisibilityPanel
+            mode="HOD"
+            departmentId={overview?.department_id}
+          />
+          <MarksPipelinePanel
+            marks={marks}
+            mode="hod"
+            onRefresh={() => loadData(true)}
+          />
+        </div>
       )}
 
       {activeView === "reports" && (

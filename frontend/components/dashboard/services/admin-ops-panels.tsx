@@ -68,6 +68,7 @@ import {
   ConfirmationDialogTrigger,
 } from "@/components/dashboard/shared/confirmation-dialog";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
+import { SquircleIcon, type IconTone } from "@/components/dashboard/shared/icon-badge";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import {
@@ -834,46 +835,71 @@ export function DepartmentsSetupPanel({
     }
   }
 
+  const [hodFilter, setHodFilter] = useState<"ALL" | "ASSIGNED" | "UNASSIGNED">("ALL");
+
+  const filteredDepts = useMemo(() => {
+    if (hodFilter === "ASSIGNED") return deptSummary.filter((d) => d.hod_names.length > 0);
+    if (hodFilter === "UNASSIGNED") return deptSummary.filter((d) => d.hod_names.length === 0);
+    return deptSummary;
+  }, [deptSummary, hodFilter]);
+
+  const DEPT_TONES: IconTone[] = ["blue", "emerald", "violet", "amber", "rose"];
+
   const columns: ColumnDef<DepartmentComparisonDto>[] = [
     {
       accessorKey: "name",
       header: "Department",
-      cell: ({ row }) => (
-        <div className="font-medium text-xs">
-          {row.original.name}{" "}
-          <Badge variant="outline" className="ml-1 text-xs">
-            {row.original.code}
-          </Badge>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const tone = DEPT_TONES[row.index % DEPT_TONES.length];
+        return (
+          <div className="flex items-center gap-3">
+            <SquircleIcon icon={Building2} tone={tone} size="sm" />
+            <div>
+              <div className="font-medium text-sm leading-tight">
+                {row.original.name}
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px]">
+                  {row.original.code}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        );
+      },
     },
     {
       accessorKey: "hod_names",
       header: "HOD(s)",
-      cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground">
-          {row.original.hod_names.length > 0
-            ? row.original.hod_names.join(", ")
-            : "Unassigned"}
-        </span>
-      ),
+      cell: ({ row }) =>
+        row.original.hod_names.length > 0 ? (
+          <Badge variant="outline" className="gap-1 bg-emerald-500/15 text-emerald-500 border-emerald-500/20 text-xs">
+            <CheckCircle2 className="size-3" />
+            {row.original.hod_names.join(", ")}
+          </Badge>
+        ) : (
+          <Badge variant="outline" className="gap-1 bg-amber-500/15 text-amber-500 border-amber-500/20 text-xs">
+            <AlertCircle className="size-3" />
+            Unassigned
+          </Badge>
+        ),
     },
     {
       accessorKey: "total_groups",
       header: "Groups",
       cell: ({ row }) => (
-        <span className="text-xs tabular-nums">
+        <Badge variant="secondary" className="font-mono text-xs tabular-nums">
           {row.original.total_groups}
-        </span>
+        </Badge>
       ),
     },
     {
       accessorKey: "total_projects",
       header: "Projects",
       cell: ({ row }) => (
-        <span className="text-xs tabular-nums">
+        <Badge variant="secondary" className="font-mono text-xs tabular-nums">
           {row.original.total_projects}
-        </span>
+        </Badge>
       ),
     },
     {
@@ -881,21 +907,27 @@ export function DepartmentsSetupPanel({
       header: "Overdue",
       cell: ({ row }) =>
         row.original.overdue_milestones > 0 ? (
-          <Badge variant="destructive" className="text-xs">
-            {row.original.overdue_milestones}
+          <Badge variant="outline" className="bg-rose-500/15 text-rose-500 border-rose-500/20 text-xs tabular-nums">
+            {row.original.overdue_milestones} overdue
           </Badge>
         ) : (
-          <span className="text-xs text-muted-foreground">0</span>
+          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs tabular-nums">
+            On track
+          </Badge>
         ),
     },
     {
       id: "results",
       header: "Locked / Published",
       cell: ({ row }) => (
-        <span className="text-xs">
-          {row.original.locked_results} locked ·{" "}
-          {row.original.published_results} published
-        </span>
+        <div className="flex items-center gap-1.5 text-xs">
+          <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+            {row.original.locked_results} locked
+          </Badge>
+          <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20 font-mono text-[11px] tabular-nums">
+            {row.original.published_results} pub
+          </Badge>
+        </div>
       ),
     },
   ];
@@ -989,9 +1021,23 @@ export function DepartmentsSetupPanel({
       >
         <DataTable
           columns={columns}
-          data={deptSummary}
+          data={filteredDepts}
           enableGlobalSearch
+          enableRowSelection
+          enableColumnVisibility
           searchPlaceholder="Search department or HOD..."
+          toolbar={
+            <Select value={hodFilter} onValueChange={(v) => setHodFilter(v as "ALL" | "ASSIGNED" | "UNASSIGNED")}>
+              <SelectTrigger className="h-9 w-40 text-xs">
+                <SelectValue placeholder="HOD Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Branches</SelectItem>
+                <SelectItem value="ASSIGNED">HOD Assigned</SelectItem>
+                <SelectItem value="UNASSIGNED">HOD Unassigned</SelectItem>
+              </SelectContent>
+            </Select>
+          }
           onRowClick={
             onSelectDepartment ? (d) => onSelectDepartment(d.id) : undefined
           }
@@ -1337,45 +1383,77 @@ export function RubricsManagerPanel({
             compact
           />
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {rubrics.map((r) => (
-              <Item key={r.id} variant="outline" className="items-start">
-                <ItemContent>
-                  <ItemTitle>{r.name}</ItemTitle>
-                  <ItemDescription>
-                    {r.department_name || "All Departments"} · Total{" "}
-                    {r.max_total} pts
-                  </ItemDescription>
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    {Object.entries(r.criteria).map(([crit, pts]) => (
-                      <Badge key={crit} variant="secondary" className="text-xs">
-                        {crit}: {pts}
-                      </Badge>
-                    ))}
-                  </div>
-                </ItemContent>
-                {canManage && (
-                  <ItemActions>
-                    <ConfirmationDialogTrigger
-                      title="Delete Rubric Template?"
-                      description={`Delete "${r.name}"? Existing evaluations will keep their recorded scores, but this template will no longer be selectable.`}
-                      confirmLabel="Delete"
-                      destructive
-                      onConfirm={() => handleDelete(r.id)}
-                    >
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-destructive"
-                        aria-label={`Delete ${r.name}`}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {rubrics.map((r, rIdx) => {
+              const rubricTone: IconTone = (["emerald", "blue", "violet", "amber"] as IconTone[])[rIdx % 4];
+              const barColors = [
+                "bg-emerald-500",
+                "bg-blue-500",
+                "bg-violet-500",
+                "bg-amber-500",
+                "bg-rose-500",
+              ];
+              return (
+                <div key={r.id} className="rounded-xl border bg-card p-4 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <SquircleIcon icon={Scale} tone={rubricTone} size="md" />
+                      <div>
+                        <h4 className="font-semibold text-sm">{r.name}</h4>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="text-[11px]">
+                            {r.department_name || "All Departments"}
+                          </Badge>
+                          <Badge variant="secondary" className="font-mono text-[11px]">
+                            Total {r.max_total} pts
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                    {canManage && (
+                      <ConfirmationDialogTrigger
+                        title="Delete Rubric Template?"
+                        description={`Delete "${r.name}"? Existing evaluations will keep their recorded scores, but this template will no longer be selectable.`}
+                        confirmLabel="Delete"
+                        destructive
+                        onConfirm={() => handleDelete(r.id)}
                       >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </ConfirmationDialogTrigger>
-                  </ItemActions>
-                )}
-              </Item>
-            ))}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-8 p-0 text-destructive"
+                          aria-label={`Delete ${r.name}`}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </ConfirmationDialogTrigger>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5 pt-1">
+                    {Object.entries(r.criteria).map(([crit, pts], cIdx) => {
+                      const pct = r.max_total > 0 ? Math.round((Number(pts) / r.max_total) * 100) : 0;
+                      return (
+                        <div key={crit} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium">{crit}</span>
+                            <span className="font-mono text-muted-foreground tabular-nums">
+                              {pts} pts ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className={`h-full rounded-full ${barColors[cIdx % barColors.length]}`}
+                              style={{ width: `${Math.min(100, Math.max(4, pct))}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </WireframeCard>

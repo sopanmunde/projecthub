@@ -52,6 +52,7 @@ import { AnnouncementsPanel } from "@/components/dashboard/services/announcement
 import { AuditLogsPanel } from "@/components/dashboard/services/audit-logs-panel";
 import { DepartmentsSetupPanel } from "@/components/dashboard/services/admin-ops-panels";
 import { MarksPipelinePanel } from "@/components/dashboard/services/academic-workflow-panels";
+import { PrincipalQueriesPanel } from "@/components/dashboard/services/principal-queries-panel";
 import {
   apiFetch,
   listDepartments,
@@ -583,12 +584,15 @@ function PrincipalDashboardInner() {
         />
       )}
       {activeView === "announcements" && (
-        <AnnouncementsPanel
-          announcements={announcements}
-          departments={departments}
-          canPost
-          onRefresh={() => loadData(true)}
-        />
+        <div className="space-y-6">
+          <PrincipalQueriesPanel canCreate departments={departments} />
+          <AnnouncementsPanel
+            announcements={announcements}
+            departments={departments}
+            canPost
+            onRefresh={() => loadData(true)}
+          />
+        </div>
       )}
       {activeView === "audit" && <AuditLogsPanel logs={auditLogs} />}
 

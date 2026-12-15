@@ -26,6 +26,7 @@ from app.models import (
     Batch,
     DeadlineHistory,
     Department,
+    FacultyProfile,
     Group,
     GroupMember,
     GroupStatus,
@@ -51,6 +52,8 @@ from app.schemas import (
     GroupJoinRequest,
     GroupPublic,
     GroupUpdateRequest,
+    GuideAutoAssignRequest,
+    GuideAutoAssignSuggestionOut,
     MemberCreateRequest,
 )
 
@@ -96,6 +99,8 @@ class FacultyGuideOut(BaseModel):
     department_id: uuid.UUID | None = None
     department_name: str | None = None
     assigned_groups_count: int = 0
+    max_groups: int = 4
+    remaining_capacity: int = 4
 
 
 def _utcnow() -> datetime:
@@ -302,6 +307,10 @@ def list_faculty_guides(
             .group_by(GuideAllocation.faculty_id)
         ).all()
     )
+    profiles = {
+        fp.user_id: fp
+        for fp in db.scalars(select(FacultyProfile).where(FacultyProfile.user_id.in_(fac_ids or [uuid.UUID(int=0)]))).all()
+    }
     ql = q.strip().lower() if q else None
     out: list[FacultyGuideOut] = []
     for f in faculty_users:
@@ -309,6 +318,8 @@ def list_faculty_guides(
             continue
         if ql and ql not in f.full_name.lower() and ql not in f.email.lower():
             continue
+        assigned = int(counts.get(f.id, 0))
+        max_g = int(profiles[f.id].max_groups) if f.id in profiles else 4
         out.append(
             FacultyGuideOut(
                 id=f.id,
@@ -316,10 +327,118 @@ def list_faculty_guides(
                 email=f.email,
                 department_id=f.department_id,
                 department_name=f.department.name if f.department else None,
-                assigned_groups_count=int(counts.get(f.id, 0)),
+                assigned_groups_count=assigned,
+                max_groups=max_g,
+                remaining_capacity=max(0, max_g - assigned),
             )
         )
     return out
+
+
+@router.post("/auto-assign-suggest", response_model=list[GuideAutoAssignSuggestionOut])
+def suggest_equal_workload_guides(
+    payload: GuideAutoAssignRequest,
+    current_user: User = Depends(require_permission("guides.assign")),
+    db: Session = Depends(get_db),
+) -> list[GuideAutoAssignSuggestionOut]:
+    """Generate equal-workload guide allocation suggestions without auto-saving."""
+    scoped_depts = get_scoped_department_ids(db, current_user)
+    stmt = (
+        select(Group)
+        .options(selectinload(Group.guide_allocations), selectinload(Group.guide_preferences))
+        .order_by(Group.created_at.asc())
+    )
+    if payload.group_ids:
+        stmt = stmt.where(Group.id.in_(payload.group_ids))
+    if scoped_depts is not None:
+        stmt = stmt.where(Group.department_id.in_(scoped_depts or [uuid.UUID(int=0)]))
+    groups = list(db.scalars(stmt).all())
+
+    # Filter to groups without a primary guide if group_ids wasn't explicitly specified
+    target_groups = [
+        g for g in groups
+        if payload.group_ids or not any(a.is_primary for a in g.guide_allocations)
+    ]
+    if not target_groups:
+        return []
+
+    fac_role = db.scalar(select(Role).where(Role.name == "FACULTY"))
+    if not fac_role:
+        return []
+    fac_ids = set(db.scalars(select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == fac_role.id)).all())
+    faculty_users = list(
+        db.scalars(
+            select(User)
+            .where(User.id.in_(fac_ids or [uuid.UUID(int=0)]), User.status == UserStatus.ACTIVE)
+            .order_by(User.full_name.asc())
+        ).all()
+    )
+    profiles = {
+        fp.user_id: fp
+        for fp in db.scalars(select(FacultyProfile).where(FacultyProfile.user_id.in_(fac_ids or [uuid.UUID(int=0)]))).all()
+    }
+    base_counts = dict(
+        db.execute(
+            select(GuideAllocation.faculty_id, func.count(GuideAllocation.id))
+            .where(GuideAllocation.is_primary.is_(True))
+            .group_by(GuideAllocation.faculty_id)
+        ).all()
+    )
+    simulated_load: dict[uuid.UUID, int] = {f.id: int(base_counts.get(f.id, 0)) for f in faculty_users}
+    max_map: dict[uuid.UUID, int] = {f.id: (int(profiles[f.id].max_groups) if f.id in profiles else 4) for f in faculty_users}
+    name_map: dict[uuid.UUID, str] = {f.id: f.full_name for f in faculty_users}
+
+    suggestions: list[GuideAutoAssignSuggestionOut] = []
+    for g in target_groups:
+        # Eligible faculty: same department if group has one, and has remaining capacity
+        eligible = [
+            f for f in faculty_users
+            if (g.department_id is None or f.department_id is None or f.department_id == g.department_id)
+            and simulated_load[f.id] < max_map[f.id]
+        ]
+        if not eligible:
+            suggestions.append(
+                GuideAutoAssignSuggestionOut(
+                    group_id=g.id,
+                    group_name=g.name,
+                    suggested_faculty_id=None,
+                    suggested_faculty_name=None,
+                    reason="No active faculty guide with remaining capacity in department.",
+                )
+            )
+            continue
+
+        pref_rank_by_fac = {gp.faculty_id: gp.preference_order for gp in g.guide_preferences}
+        # Equal workload first: pick lowest simulated_load, then preference rank (1..3, or 99), then name
+        eligible.sort(
+            key=lambda f: (
+                simulated_load[f.id],
+                pref_rank_by_fac.get(f.id, 99),
+                f.full_name.lower(),
+            )
+        )
+        chosen = eligible[0]
+        rank = pref_rank_by_fac.get(chosen.id)
+        load_before = simulated_load[chosen.id]
+        simulated_load[chosen.id] = load_before + 1
+        reason = (
+            f"Matched Preference #{rank} with lowest workload ({load_before}/{max_map[chosen.id]} groups)."
+            if rank
+            else f"Balanced workload ({load_before}/{max_map[chosen.id]} groups)."
+        )
+        suggestions.append(
+            GuideAutoAssignSuggestionOut(
+                group_id=g.id,
+                group_name=g.name,
+                suggested_faculty_id=chosen.id,
+                suggested_faculty_name=name_map[chosen.id],
+                current_load=load_before,
+                max_groups=max_map[chosen.id],
+                preference_rank=rank,
+                reason=reason,
+            )
+        )
+    return suggestions
 
 
 @router.get("", response_model=list[GroupPublic])
@@ -726,6 +845,11 @@ def hod_final_decision(
     now = _utcnow()
     selected = next((p for p in group.projects if p.id == group.selected_proposal_id or p.is_selected), None)
     if payload.decision == "APPROVED":
+        if not selected or not (selected.guide_approved_by is not None or selected.guide_decision == "RECOMMENDED"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Faculty Guide confirmation/recommendation is required before HOD final approval.",
+            )
         group.status = GroupStatus.APPROVED
         group.final_decision = "Approved"
         group.workflow_stage = "Completed"

@@ -20,7 +20,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       }
     >
       <DashboardSidebar />
-      <SidebarInset>
+      <SidebarInset className="bg-transparent">
         <DashboardHeader />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-6 p-4 md:p-6">

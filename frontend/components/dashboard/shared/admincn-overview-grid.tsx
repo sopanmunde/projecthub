@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { SquircleIcon } from "@/components/dashboard/shared/icon-badge";
 
 const EMERALD = "var(--chart-1)";
 const ROYAL_BLUE = "var(--chart-2)";
@@ -221,9 +222,7 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         {/* Card 5: Icon KPI (Emerald) */}
         <Card className="shadow-xs">
           <CardContent className="flex h-full flex-col justify-between p-4">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-500">
-              <Icon5 className="size-4" />
-            </div>
+            <SquircleIcon icon={Icon5} tone="emerald" size="md" />
             <div className="my-3 space-y-0.5">
               <p className="text-sm font-semibold">{props.card5Title}</p>
               <p className="text-xs text-muted-foreground">{props.card5Subtitle}</p>
@@ -240,9 +239,7 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         {/* Card 6: Icon KPI (Blue/Rose) */}
         <Card className="shadow-xs">
           <CardContent className="flex h-full flex-col justify-between p-4">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-blue-500/15 text-blue-500">
-              <Icon6 className="size-4" />
-            </div>
+            <SquircleIcon icon={Icon6} tone="blue" size="md" />
             <div className="my-3 space-y-0.5">
               <p className="text-sm font-semibold">{props.card6Title}</p>
               <p className="text-xs text-muted-foreground">{props.card6Subtitle}</p>
@@ -299,16 +296,12 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
               </div>
               <div className="my-4 grid grid-cols-2 divide-x">
                 <div className="flex flex-col items-center justify-center gap-1.5 pr-3 text-center">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-rose-500/15 text-rose-500">
-                    <ReportLeftIcon className="size-4" />
-                  </div>
+                  <SquircleIcon icon={ReportLeftIcon} tone="rose" size="md" />
                   <span className="text-xs text-muted-foreground">{props.reportLeftLabel}</span>
                   <span className="text-lg font-bold tabular-nums">{props.reportLeftValue}</span>
                 </div>
                 <div className="flex flex-col items-center justify-center gap-1.5 pl-3 text-center">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-500">
-                    <ReportRightIcon className="size-4" />
-                  </div>
+                  <SquircleIcon icon={ReportRightIcon} tone="emerald" size="md" />
                   <span className="text-xs text-muted-foreground">{props.reportRightLabel}</span>
                   <span className="text-lg font-bold tabular-nums">{props.reportRightValue}</span>
                 </div>
@@ -327,10 +320,8 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         <Card className="shadow-xs lg:col-span-4">
           <CardContent className="flex h-full flex-col justify-between p-5">
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="flex size-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-500">
-                  <DetailIcon className="size-3.5" />
-                </div>
+              <div className="flex items-center gap-2.5">
+                <SquircleIcon icon={DetailIcon} tone="emerald" size="sm" />
                 <span className="text-sm font-semibold">{props.detailTitle}</span>
               </div>
               <div className="flex items-baseline gap-2">

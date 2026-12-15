@@ -85,7 +85,7 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
   const menuCfg = getMenuConfigForPath(pathname, role);
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar variant="floating" collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
