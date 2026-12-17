@@ -1,5 +1,5 @@
-import { FlowLanding } from "@/components/landing/flow-landing";
+import { BaukitLanding } from "@/components/landing/baukit-landing";
 
 export default function Home() {
-  return <FlowLanding />;
+  return <BaukitLanding />;
 }

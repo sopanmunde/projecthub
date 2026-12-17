@@ -108,8 +108,9 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
       {/* Row 1: 6 AdminCN Mini-Chart & KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {/* Card 1: Stacked Pill Bars */}
-        <Card className="shadow-xs">
-          <CardContent className="flex h-full flex-col justify-between p-4">
+        <Card className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+          <div aria-hidden="true" className="h-4 w-full shrink-0 bg-blue-700 dark:bg-blue-800" style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }} />
+          <CardContent className="flex h-full flex-col justify-between p-4 pt-3">
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-bold tracking-tight">{props.card1Title}</span>
@@ -135,8 +136,9 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         </Card>
 
         {/* Card 2: Blue Bar Chart */}
-        <Card className="shadow-xs">
-          <CardContent className="flex h-full flex-col justify-between p-4">
+        <Card className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+          <div aria-hidden="true" className="h-4 w-full shrink-0 bg-blue-800 dark:bg-blue-900" style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }} />
+          <CardContent className="flex h-full flex-col justify-between p-4 pt-3">
             <div>
               <p className="text-sm font-semibold">{props.card2Title}</p>
               <p className="text-xs text-muted-foreground">{props.card2Subtitle}</p>
@@ -156,8 +158,9 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         </Card>
 
         {/* Card 3: Emerald Line + Dots */}
-        <Card className="shadow-xs">
-          <CardContent className="flex h-full flex-col justify-between p-4">
+        <Card className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+          <div aria-hidden="true" className="h-4 w-full shrink-0 bg-emerald-700 dark:bg-emerald-800" style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }} />
+          <CardContent className="flex h-full flex-col justify-between p-4 pt-3">
             <div>
               <p className="text-sm font-semibold">{props.card3Title}</p>
               <p className="text-xs text-muted-foreground">{props.card3Subtitle}</p>
@@ -184,8 +187,9 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         </Card>
 
         {/* Card 4: Rose Donut Ring */}
-        <Card className="shadow-xs">
-          <CardContent className="flex h-full flex-col justify-between p-4">
+        <Card className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+          <div aria-hidden="true" className="h-4 w-full shrink-0 bg-red-700 dark:bg-red-800" style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }} />
+          <CardContent className="flex h-full flex-col justify-between p-4 pt-3">
             <div>
               <p className="text-sm font-semibold">{props.card4Title}</p>
               <p className="text-xs text-muted-foreground">{props.card4Subtitle}</p>
@@ -220,8 +224,9 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
         </Card>
 
         {/* Card 5: Icon KPI (Emerald) */}
-        <Card className="shadow-xs">
-          <CardContent className="flex h-full flex-col justify-between p-4">
+        <Card className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+          <div aria-hidden="true" className="h-4 w-full shrink-0 bg-emerald-700 dark:bg-emerald-800" style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }} />
+          <CardContent className="flex h-full flex-col justify-between p-4 pt-3">
             <SquircleIcon icon={Icon5} tone="emerald" size="md" />
             <div className="my-3 space-y-0.5">
               <p className="text-sm font-semibold">{props.card5Title}</p>
@@ -236,9 +241,10 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
           </CardContent>
         </Card>
 
-        {/* Card 6: Icon KPI (Blue/Rose) */}
-        <Card className="shadow-xs">
-          <CardContent className="flex h-full flex-col justify-between p-4">
+        {/* Card 6: Icon KPI (Orange) */}
+        <Card className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+          <div aria-hidden="true" className="h-4 w-full shrink-0 bg-orange-600 dark:bg-orange-700" style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }} />
+          <CardContent className="flex h-full flex-col justify-between p-4 pt-3">
             <SquircleIcon icon={Icon6} tone="blue" size="md" />
             <div className="my-3 space-y-0.5">
               <p className="text-sm font-semibold">{props.card6Title}</p>

@@ -33,6 +33,14 @@ const TEXT_MAP: Record<IconTone, string> = {
   amber: "text-amber-500",
 };
 
+const FLAP_COLOR_MAP: Record<IconTone, string> = {
+  rose: "bg-red-700 dark:bg-red-800",
+  emerald: "bg-emerald-700 dark:bg-emerald-800",
+  amber: "bg-orange-600 dark:bg-orange-700",
+  blue: "bg-blue-700 dark:bg-blue-800",
+  violet: "bg-blue-800 dark:bg-blue-900",
+};
+
 export function TableSummaryCards({ items }: { items: TableSummaryCardItem[] }) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -40,8 +48,13 @@ export function TableSummaryCards({ items }: { items: TableSummaryCardItem[] }) 
         const stroke = STROKE_MAP[item.tone];
         const gradId = `summary-${item.tone}-${item.title.replace(/\s+/g, "-").toLowerCase()}`;
         return (
-          <Card key={item.title} className="shadow-xs">
-            <CardContent className="space-y-2 p-4">
+          <Card key={item.title} className="overflow-hidden border-border bg-card pt-0 shadow-xs">
+            <div
+              aria-hidden="true"
+              className={`h-4 w-full shrink-0 ${FLAP_COLOR_MAP[item.tone]}`}
+              style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }}
+            />
+            <CardContent className="space-y-2 p-4 pt-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <SquircleIcon icon={item.icon} tone={item.tone} size="sm" />

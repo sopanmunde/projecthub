@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import uuid
+from collections import defaultdict, deque
+from threading import Lock
+from time import monotonic
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,6 +19,72 @@ from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterSt
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_RATE_LIMIT_WINDOW_SECONDS = 300
+_RATE_LIMIT_MAX_ATTEMPTS = 10
+_RATE_LIMIT_LOCK_SECONDS = 300
+_login_attempts: dict[str, deque[float]] = defaultdict(deque)
+_locked_until: dict[str, float] = {}
+_rate_limit_lock = Lock()
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _rate_limit_key(request: Request, email: str) -> str:
+    return f"{_client_ip(request)}:{email.lower().strip()}"
+
+
+def _enforce_login_rate_limit(key: str) -> None:
+    now = monotonic()
+    with _rate_limit_lock:
+        locked = _locked_until.get(key)
+        if locked and locked > now:
+            retry_after = max(1, int(locked - now))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many failed login attempts. Try again in {retry_after} seconds.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        if locked and locked <= now:
+            _locked_until.pop(key, None)
+            _login_attempts.pop(key, None)
+
+        attempts = _login_attempts[key]
+        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+        while attempts and attempts[0] < cutoff:
+            attempts.popleft()
+        if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
+            _locked_until[key] = now + _RATE_LIMIT_LOCK_SECONDS
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts. Try again later.",
+                headers={"Retry-After": str(_RATE_LIMIT_LOCK_SECONDS)},
+            )
+
+
+def _record_failed_login(key: str) -> None:
+    now = monotonic()
+    with _rate_limit_lock:
+        attempts = _login_attempts[key]
+        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+        while attempts and attempts[0] < cutoff:
+            attempts.popleft()
+        attempts.append(now)
+        if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
+            _locked_until[key] = now + _RATE_LIMIT_LOCK_SECONDS
+
+
+def _clear_login_failures(key: str) -> None:
+    with _rate_limit_lock:
+        _login_attempts.pop(key, None)
+        _locked_until.pop(key, None)
 
 
 def _assign_role(db: Session, user: User, role_name: str, department_id=None, *, primary: bool = False) -> None:
@@ -102,16 +171,23 @@ def request_elevated_access(payload: RequestElevatedAccountRequest, db: Session 
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
     normalized_email = payload.email.lower().strip()
+    rate_key = _rate_limit_key(request, normalized_email)
+    _enforce_login_rate_limit(rate_key)
+
     user = db.scalar(select(User).where(User.email == normalized_email))
     if not user or not verify_password(payload.password, user.password_hash):
+        _record_failed_login(rate_key)
+        record_audit(db, actor_id=user.id if user else None, action="LOGIN_FAILED", target_type="user", target_id=str(user.id) if user else normalized_email, details="Invalid credentials")
+        db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
     if user.status == UserStatus.PENDING:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account is pending Admin approval.")
     if user.status != UserStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Account is {user.status.value.lower()}. Contact an administrator.")
 
+    _clear_login_failures(rate_key)
     role_names = get_role_names(db, user)
     primary = next((r.role.name for r in user.role_assignments if r.is_primary), (role_names[0] if role_names else None))
     group = get_user_primary_group(db, user) if "STUDENT" in role_names else None
@@ -121,6 +197,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
         department_id=str(user.department_id) if user.department_id else None,
         status=user.status.value,
     )
+    record_audit(db, actor_id=user.id, action="LOGIN_SUCCESS", target_type="user", target_id=str(user.id))
+    db.commit()
     return AuthResponse(access_token=token, user=serialize_user(db, user))
 
 
@@ -205,3 +283,22 @@ def update_my_profile(payload: StudentProfileUpdateRequest, current_user: User =
     record_audit(db, actor_id=current_user.id, action="PROFILE_UPDATED", target_type="user", target_id=str(current_user.id))
     db.commit()
     return get_my_profile(current_user=current_user, db=db)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/change-password")
+def change_my_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect.")
+    current_user.password_hash = hash_password(payload.new_password)
+    record_audit(db, actor_id=current_user.id, action="PASSWORD_CHANGED", target_type="user", target_id=str(current_user.id))
+    db.commit()
+    return {"message": "Password updated successfully."}

@@ -14,9 +14,10 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table"
-import { DownloadIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
+import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { ExportDropdownButton, exportDataset } from "@/components/dashboard/shared/export-dropdown-button"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -208,10 +209,35 @@ function DataTable<TData, TValue>({
 
           <div className="flex flex-wrap items-center gap-2">
             {onExportCsv && (
-              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-xs" onClick={onExportCsv}>
-                <DownloadIcon className="size-3.5" />
-                Export
-              </Button>
+              <ExportDropdownButton
+                onCustomExport={(format) => {
+                  if (format === "csv") {
+                    onExportCsv()
+                    return
+                  }
+                  const exportCols = table
+                    .getVisibleLeafColumns()
+                    .filter((c) => c.id !== "_select" && c.id !== "actions" && c.id !== "payload")
+                  const headers = exportCols.map((c) => c.id.replace(/_/g, " ").toUpperCase())
+                  const rows = table.getFilteredRowModel().rows.map((r) =>
+                    exportCols.map((c) => {
+                      const val = r.getValue(c.id)
+                      if (val == null) return ""
+                      if (typeof val === "object") return JSON.stringify(val)
+                      return String(val)
+                    })
+                  )
+                  exportDataset(
+                    {
+                      fileName: "prakalp-table-export",
+                      title: "Prakalp Data Export",
+                      headers,
+                      rows,
+                    },
+                    format
+                  )
+                }}
+              />
             )}
             {enableColumnVisibility && (
               <DropdownMenu>

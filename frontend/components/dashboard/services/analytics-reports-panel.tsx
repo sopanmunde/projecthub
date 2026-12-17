@@ -7,9 +7,6 @@ import {
     BarChart3,
     CheckCircle2,
     Clock,
-    Download,
-    FileSpreadsheet,
-    FileText,
     FolderKanban,
     PieChart as PieChartIcon,
     Users,
@@ -25,7 +22,7 @@ import {
     YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
+import { ExportDropdownButton } from "@/components/dashboard/shared/export-dropdown-button";
 import {
     Card,
     CardContent,
@@ -73,16 +70,6 @@ interface ReportRow {
     status: string;
     marks_label: string;
     created_at?: string;
-}
-
-function downloadBlob(filename: string, content: string, type: string) {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
 }
 
 export function AnalyticsReportsPanel({
@@ -186,45 +173,18 @@ export function AnalyticsReportsPanel({
             ? (analytics.total_projects / Math.max(1, departments.length || 1)).toFixed(1)
             : "—";
 
-    function buildCsv(): string {
-        const header = ["Title", "Group", "Department", "Status", "Marks"];
-        const rows = reportRows.map((p) => [
+    const reportDataset = {
+        fileName: "prakalp-report",
+        title: title || "Prakalp — Reports & Analytics",
+        headers: ["Title", "Group", "Department", "Status", "Marks"],
+        rows: reportRows.map((p) => [
             p.title,
             p.group_name,
             p.department_name,
             p.status,
             p.marks_label,
-        ]);
-        return [header, ...rows]
-            .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-            .join("\n");
-    }
-
-    function exportCsv() {
-        downloadBlob("prakalp-report.csv", buildCsv(), "text/csv;charset=utf-8;");
-    }
-
-    function exportExcel() {
-        downloadBlob("prakalp-report.xls", buildCsv(), "application/vnd.ms-excel");
-    }
-
-    function exportPdf() {
-        const w = window.open("", "_blank", "width=900,height=700");
-        if (!w) return;
-        const rows = reportRows
-            .map(
-                (p) =>
-                    `<tr><td>${p.title}</td><td>${p.group_name}</td><td>${p.department_name}</td><td>${p.status}</td><td>${p.marks_label}</td></tr>`
-            )
-            .join("");
-        w.document.write(`<!doctype html><html><head><title>Prakalp Report</title>
-      <style>body{font-family:Arial,sans-serif;padding:24px}h1{margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ddd;padding:8px;font-size:12px;text-align:left}th{background:#f5f5f5}</style>
-      </head><body><h1>Prakalp — Reports & Analytics</h1>
-      <p>Total projects: ${total} &nbsp;|&nbsp; Completion: ${completionRate}% &nbsp;|&nbsp; Pass rate: ${analytics?.pass_rate ?? 0}%</p>
-      <table><thead><tr><th>Title</th><th>Group</th><th>Department</th><th>Status</th><th>Marks</th></tr></thead><tbody>${rows}</tbody></table>
-      <script>window.onload=()=>window.print()</script></body></html>`);
-        w.document.close();
-    }
+        ]),
+    };
 
     const columns: ColumnDef<ReportRow>[] = [
         {
@@ -299,20 +259,9 @@ export function AnalyticsReportsPanel({
                     )}
                 </div>
 
-                <ButtonGroup className="print:hidden">
-                    <Button variant="outline" size="sm" onClick={exportPdf}>
-                        <FileText className="size-3.5" />
-                        PDF
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={exportExcel}>
-                        <FileSpreadsheet className="size-3.5" />
-                        Excel
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={exportCsv}>
-                        <Download className="size-3.5" />
-                        CSV
-                    </Button>
-                </ButtonGroup>
+                <div className="print:hidden">
+                    <ExportDropdownButton dataset={reportDataset} />
+                </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

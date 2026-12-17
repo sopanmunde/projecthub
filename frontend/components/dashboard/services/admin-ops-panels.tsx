@@ -30,6 +30,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FilePickerButton } from "@/components/ui/file-picker";
 import {
   HoverCard,
   HoverCardContent,
@@ -564,18 +565,6 @@ export function BulkImportPanel({
     setRows(parsed);
   }
 
-  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = String(reader.result ?? "");
-      setRawCsv(content);
-      parseCsv(content);
-    };
-    reader.readAsText(file);
-  }
-
   function updateCell(id: number, key: keyof ParsedCsvRow, value: string) {
     setRows((prev) =>
       prev.map((r) => (r.id === id ? { ...r, [key]: value } : r))
@@ -624,11 +613,19 @@ export function BulkImportPanel({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="file"
+        <FilePickerButton
           accept=".csv,text/csv"
-          onChange={handleFileUpload}
-          className="h-8 max-w-xs text-xs"
+          label="Load CSV File"
+          onFileSelect={(f) => {
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              const text = String(reader.result ?? "");
+              setRawCsv(text);
+              parseCsv(text);
+            };
+            reader.readAsText(f);
+          }}
         />
         <Button
           size="sm"
@@ -659,7 +656,7 @@ export function BulkImportPanel({
         rows={compact ? 3 : 5}
         value={rawCsv}
         onChange={(e) => setRawCsv(e.target.value)}
-        className="font-mono text-xs"
+        className="border-border bg-card/80 dark:bg-muted/30 font-mono text-xs shadow-xs"
         placeholder="email,full_name,password,role,status,roll_number"
       />
 

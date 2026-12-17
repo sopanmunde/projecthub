@@ -123,3 +123,30 @@ def test_tampered_jwt_is_rejected(client: TestClient) -> None:
         headers={"Authorization": "Bearer invalid.jwt.token"},
     )
     assert response.status_code == 401
+
+
+def test_settings_public_returns_only_four_fields_for_student(client: TestClient) -> None:
+    student_headers = login_as(client, "student@prakalp.edu")
+
+    response = client.get("/api/v1/admin/settings/public", headers=student_headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert set(body.keys()) == {"min_proposals", "max_proposals", "max_pdf_size_kb", "edit_window_hours"}
+    assert body["min_proposals"] == 3
+    assert body["max_proposals"] == 3
+    assert body["max_pdf_size_kb"] == 200
+    assert body["edit_window_hours"] == 48
+
+
+def test_settings_public_anonymous_gets_401(client: TestClient) -> None:
+    assert client.get("/api/v1/admin/settings/public").status_code == 401
+
+
+def test_student_cannot_read_admin_settings(client: TestClient) -> None:
+    student_headers = login_as(client, "student@prakalp.edu")
+    assert client.get("/api/v1/admin/settings", headers=student_headers).status_code == 403
+
+
+def test_hod_cannot_read_admin_settings(client: TestClient) -> None:
+    hod_headers = login_as(client, "hod.cse@prakalp.edu")
+    assert client.get("/api/v1/admin/settings", headers=hod_headers).status_code == 403

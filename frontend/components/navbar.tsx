@@ -34,9 +34,9 @@ export default function Nav() {
   const dashboardHref = getRoleHome(session?.user?.role);
 
   return (
-    <nav className="sticky top-0 z-30 w-full border-b border-dashed bg-background/85 backdrop-blur-md">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="flex items-center justify-between gap-4 py-3 lg:py-4">
+    <nav className="sticky top-0 z-30 h-16 w-full border-b border-white/10 bg-black/90 text-[#f5f2ec] backdrop-blur-md">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between border-x border-white/10 px-6">
+        <div className="flex w-full items-center justify-between gap-4">
           <Link href="/" aria-label="Prakalp Home" className="flex items-center gap-2">
             <Logo />
           </Link>
@@ -46,8 +46,18 @@ export default function Nav() {
             <NavigationMenu viewport={false}>
               <NavigationMenuList>
                 <NavigationMenuItem>
-                  <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
-                    <Link href="/#features">Features</Link>
+                  <NavigationMenuLink asChild className={cn(navigationMenuTriggerStyle(), "bg-transparent text-white/75 hover:bg-white/10 hover:text-white")}>
+                    <Link href="/#showcase">Disciplines</Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+                <NavigationMenuItem>
+                  <NavigationMenuLink asChild className={cn(navigationMenuTriggerStyle(), "bg-transparent text-white/75 hover:bg-white/10 hover:text-white")}>
+                    <Link href="/#workflow">Departments</Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+                <NavigationMenuItem>
+                  <NavigationMenuLink asChild className={cn(navigationMenuTriggerStyle(), "bg-transparent text-white/75 hover:bg-white/10 hover:text-white")}>
+                    <Link href="/#faq">FAQ</Link>
                   </NavigationMenuLink>
                 </NavigationMenuItem>
 
@@ -148,12 +158,26 @@ export default function Nav() {
                   Sign Out
                 </Button>
               ) : (
-                <Button size="sm" asChild>
-                  <Link href="/sign-in">
-                    Launch Workspace
-                    <ArrowRight className="ml-1.5 size-4" />
-                  </Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    asChild
+                    className="border-white/15 bg-white/5 text-[#f5f2ec] transition-all duration-150 hover:scale-[1.03] hover:bg-white/15 active:scale-[0.98]"
+                  >
+                    <Link href="/sign-in">Login</Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    asChild
+                    className="group bg-[#f5f2ec] text-[#000000] transition-all duration-150 hover:scale-[1.03] hover:bg-[#c3bdb2] active:scale-[0.98]"
+                  >
+                    <Link href="/appform">
+                      Start Proposal
+                      <ArrowRight className="ml-1.5 size-4 transition-transform duration-150 group-hover:translate-x-1" />
+                    </Link>
+                  </Button>
+                </div>
               )}
             </div>
           </div>

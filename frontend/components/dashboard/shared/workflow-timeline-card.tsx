@@ -1,10 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Circle, Clock } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import {
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+  TimelineTitle,
+} from "@/components/reui/timeline";
+import { cn } from "@/lib/utils";
 import type { GroupDto } from "@/lib/backend-client";
 
 const STAGES = [
@@ -28,75 +39,127 @@ function computeStageIndex(group: GroupDto): number {
   return 1;
 }
 
-export function WorkflowTimelineCard({ group }: { group: GroupDto }) {
+export function WorkflowTimelineCard({
+  group,
+  className,
+}: {
+  group: GroupDto;
+  className?: string;
+}) {
   const completedCount = computeStageIndex(group);
   const pct = Math.round((completedCount / STAGES.length) * 100);
 
   return (
-    <Card className="shadow-xs">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-base">Approval Workflow Timeline</CardTitle>
-            <CardDescription className="text-xs">
-              Stage: {group.workflow_stage ?? "Draft"} · Final Decision: {group.final_decision ?? "Pending"}
-            </CardDescription>
-          </div>
-          <Badge variant="outline" className="text-xs">
-            {completedCount} / {STAGES.length} steps
-          </Badge>
+    <div className={cn("flex flex-col gap-3", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-semibold tracking-tight">Approval Workflow Timeline</h3>
+          <p className="text-xs text-muted-foreground">
+            Stage: {group.workflow_stage ?? "Draft"} · Final Decision: {group.final_decision ?? "Pending"}
+          </p>
         </div>
-        <Progress value={pct} className="mt-2 h-2" />
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
-          {STAGES.map((stage, idx) => {
-            const done = idx + 1 < completedCount || (idx + 1 === completedCount && group.final_decision === "Approved");
-            const current = idx + 1 === completedCount && !done;
-            return (
-              <div
-                key={stage}
-                className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${
-                  done
-                    ? "border-emerald-500/30 bg-emerald-500/5"
-                    : current
-                      ? "border-primary/40 bg-primary/5"
-                      : "bg-muted/20 text-muted-foreground"
-                }`}
-              >
-                {done ? (
-                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
-                ) : current ? (
-                  <Clock className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                ) : (
-                  <Circle className="mt-0.5 size-3.5 shrink-0 opacity-40" />
-                )}
-                <span className="font-medium leading-tight">{stage}</span>
-              </div>
-            );
-          })}
-        </div>
+        <Badge variant="outline" className="text-xs">
+          {completedCount} / {STAGES.length} steps
+        </Badge>
+      </div>
 
-        {group.workflow_events && group.workflow_events.length > 0 && (
-          <div className="space-y-1.5 border-t pt-3">
-            <p className="text-xs font-medium text-muted-foreground">Recent Activity</p>
-            <div className="space-y-1.5">
-              {group.workflow_events.slice(-5).reverse().map((ev) => (
-                <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-1.5 text-xs">
-                  <div>
-                    <span className="font-medium">{ev.stage}</span>
-                    <span className="mx-1.5 text-muted-foreground">•</span>
-                    <span className="text-muted-foreground">{ev.comment || ev.action}</span>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground">
-                    {new Date(ev.created_at).toLocaleString()}
-                  </span>
-                </div>
-              ))}
+      <Card className="flex-1 shadow-xs">
+        <CardContent className="space-y-4 pt-5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Approval Progress</span>
+              <span className="font-mono font-medium text-foreground">{pct}%</span>
             </div>
+            <Progress value={pct} className="h-1.5" />
           </div>
-        )}
-      </CardContent>
-    </Card>
+
+          {/* ReUI Alternating Zigzag Milestone Timeline (@reui/c-timeline-5) */}
+          <Timeline value={completedCount} className="mx-auto w-full max-w-md py-1">
+            {STAGES.map((stage, idx) => {
+              const stepNum = idx + 1;
+              const done =
+                stepNum < completedCount ||
+                (stepNum === completedCount && group.final_decision === "Approved");
+              const current = stepNum === completedCount && !done;
+
+              return (
+                <TimelineItem
+                  key={stage}
+                  step={stepNum}
+                  className={cn(
+                    "pb-4 last:pb-0 w-[calc(50%-1.5rem)] odd:ms-auto even:me-auto even:text-right even:group-data-[orientation=vertical]/timeline:ms-0 even:group-data-[orientation=vertical]/timeline:me-8",
+                    "even:group-data-[orientation=vertical]/timeline:**:data-[slot=timeline-indicator]:-right-6 even:group-data-[orientation=vertical]/timeline:**:data-[slot=timeline-indicator]:left-auto",
+                    "even:group-data-[orientation=vertical]/timeline:**:data-[slot=timeline-indicator]:translate-x-1/2 even:group-data-[orientation=vertical]/timeline:**:data-[slot=timeline-separator]:-right-6",
+                    "even:group-data-[orientation=vertical]/timeline:**:data-[slot=timeline-separator]:left-auto even:group-data-[orientation=vertical]/timeline:**:data-[slot=timeline-separator]:translate-x-1/2"
+                  )}
+                >
+                  <TimelineHeader>
+                    <TimelineSeparator />
+                    <TimelineDate className="mb-0.5 text-[10px]">
+                      Step 0{stepNum} · {done ? "Completed" : current ? "In Progress" : "Upcoming"}
+                    </TimelineDate>
+                    <TimelineTitle
+                      className={cn(
+                        "text-xs",
+                        done
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : current
+                            ? "text-primary"
+                            : "text-muted-foreground"
+                      )}
+                    >
+                      {stage}
+                    </TimelineTitle>
+                    <TimelineIndicator
+                      className={cn(
+                        "flex size-5 items-center justify-center",
+                        done && "border-emerald-500 bg-emerald-500 text-white",
+                        current && "border-primary bg-primary text-primary-foreground ring-4 ring-primary/15"
+                      )}
+                    >
+                      {done ? (
+                        <Check className="size-3" />
+                      ) : current ? (
+                        <Clock className="size-3" />
+                      ) : null}
+                    </TimelineIndicator>
+                  </TimelineHeader>
+                </TimelineItem>
+              );
+            })}
+          </Timeline>
+
+          {group.workflow_events && group.workflow_events.length > 0 && (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Recent Activity
+              </p>
+              <Timeline defaultValue={group.workflow_events.length}>
+                {group.workflow_events
+                  .slice(-3)
+                  .reverse()
+                  .map((ev, i) => (
+                    <TimelineItem key={ev.id} step={i + 1} className="pb-2.5 last:pb-0">
+                      <TimelineHeader>
+                        <TimelineSeparator />
+                        <TimelineDate className="mb-0 text-[10px]">
+                          {new Date(ev.created_at).toLocaleDateString()}
+                        </TimelineDate>
+                        <TimelineTitle className="text-xs font-medium">
+                          {ev.stage}
+                        </TimelineTitle>
+                        <TimelineIndicator className="border-primary/60 bg-primary/20" />
+                      </TimelineHeader>
+                      <TimelineContent className="line-clamp-1 text-[11px]">
+                        {ev.comment || ev.action}
+                      </TimelineContent>
+                    </TimelineItem>
+                  ))}
+              </Timeline>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

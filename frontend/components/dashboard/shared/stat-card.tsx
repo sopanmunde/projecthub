@@ -24,6 +24,14 @@ interface DashboardStatCardProps {
   className?: string;
 }
 
+const FLAP_COLOR_MAP: Record<IconTone, string> = {
+  rose: "bg-red-700 dark:bg-red-800",
+  emerald: "bg-emerald-700 dark:bg-emerald-800",
+  amber: "bg-orange-600 dark:bg-orange-700",
+  blue: "bg-blue-700 dark:bg-blue-800",
+  violet: "bg-blue-800 dark:bg-blue-900",
+};
+
 export function DashboardStatCard({
   title,
   value,
@@ -34,22 +42,29 @@ export function DashboardStatCard({
   variant = "default",
   className,
 }: DashboardStatCardProps) {
+  const effectiveTone = variant === "destructive" ? "rose" : tone;
+
   return (
     <Card
       className={cn(
-        "gap-3 py-4 shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-ring/40 hover:shadow-sm",
-        variant === "primary" && "border-border bg-card",
-        variant === "destructive" && "border-destructive/30 bg-destructive/[0.04]",
+        "gap-2 overflow-hidden border-border bg-card pt-0 pb-4 shadow-xs transition-shadow duration-150 hover:shadow-sm",
         className
       )}
     >
-      <CardHeader className="px-5">
+      {/* Conical envelope-flap (lifafa) top accent (no colored outer border) */}
+      <div
+        aria-hidden="true"
+        className={cn("h-4 w-full shrink-0", FLAP_COLOR_MAP[effectiveTone])}
+        style={{ clipPath: "polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%)" }}
+      />
+
+      <CardHeader className="px-5 pt-1">
         <CardDescription className="text-xs font-medium uppercase tracking-wider">
           {title}
         </CardDescription>
         {Icon && (
           <CardAction>
-            <SquircleIcon icon={Icon} tone={variant === "destructive" ? "rose" : tone} size="sm" />
+            <SquircleIcon icon={Icon} tone={effectiveTone} size="sm" />
           </CardAction>
         )}
       </CardHeader>

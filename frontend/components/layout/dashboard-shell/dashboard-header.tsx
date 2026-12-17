@@ -13,11 +13,11 @@ import {
   FileSpreadsheet,
   Layers,
   LogOut,
-  Palette,
   Search,
   Settings,
   ShieldCheck,
   SunMoon,
+  User,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +58,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ModeToggle } from "@/components/mode-toggle";
+import { ThemeCustomizerPopover } from "@/components/theme-customizer";
 import {
   workspaceApi,
   type NotificationDto,
@@ -257,16 +258,7 @@ export function DashboardHeader() {
 
             <ModeToggle />
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 text-muted-foreground hover:text-foreground"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label="Toggle color theme"
-            >
-              <Palette className="size-4" />
-            </Button>
+            <ThemeCustomizerPopover />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -293,9 +285,15 @@ export function DashboardHeader() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
+                  <Link href="/profile">
+                    <User className="mr-2 size-4" />
+                    My Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link href="/settings">
                     <Settings className="mr-2 size-4" />
-                    Settings &amp; Profile
+                    Account Settings
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -353,9 +351,13 @@ export function DashboardHeader() {
                 <span>Open Idea Submission Form</span>
               </CommandItem>
             )}
+            <CommandItem onSelect={() => navigateTo("/profile")}>
+              <User className="size-4" />
+              <span>My Profile</span>
+            </CommandItem>
             <CommandItem onSelect={() => navigateTo("/settings")}>
               <Settings className="size-4" />
-              <span>Account &amp; RBAC Settings</span>
+              <span>Account Settings</span>
             </CommandItem>
             <CommandItem
               onSelect={() => {

@@ -9,9 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -105,17 +102,18 @@ export function PrincipalQueriesPanel({
   return (
     <div className="space-y-4">
       {canCreate && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+        <div className="space-y-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
               <MessageSquare className="size-4 text-primary" />
               Send Principal Remark or Information Query
-            </CardTitle>
-            <CardDescription>
+            </h3>
+            <p className="text-xs text-muted-foreground">
               Request updates or clarification from Coordinators, HODs, or Faculty without modifying academic approvals.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+            </p>
+          </div>
+          <Card className="shadow-xs">
+            <CardContent className="pt-5">
             <form onSubmit={handleCreate} className="space-y-3">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field>
@@ -158,19 +156,21 @@ export function PrincipalQueriesPanel({
               </Button>
             </form>
           </CardContent>
-        </Card>
+          </Card>
+        </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Principal Remarks & Queries</CardTitle>
-          <CardDescription>
+      <div className="space-y-3">
+        <div>
+          <h3 className="text-base font-semibold tracking-tight">Principal Remarks &amp; Queries</h3>
+          <p className="text-xs text-muted-foreground">
             {canCreate
               ? "Track submitted queries and department responses."
               : "Respond to institutional queries raised by the Principal."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          </p>
+        </div>
+        <Card className="shadow-xs">
+          <CardContent className="space-y-3 pt-5">
           {queries.length === 0 ? (
             <EmptyState
               icon={MessageSquare}
@@ -221,7 +221,8 @@ export function PrincipalQueriesPanel({
             ))
           )}
         </CardContent>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

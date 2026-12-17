@@ -20,9 +20,6 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import {
   Dialog,
@@ -253,18 +250,19 @@ export function GovernanceWorkflow({
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-xs">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+      <div className="space-y-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
             <ShieldCheck className="size-4 text-primary" />
             Governance Workflow
-          </CardTitle>
-          <CardDescription>
+          </h3>
+          <p className="text-xs text-muted-foreground">
             Department-scoped action queues for group approval, guide allocation,
             proposal review, locking, and publication.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          </p>
+        </div>
+        <Card className="shadow-xs">
+          <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4">
           <DashboardStatCard
             title="Groups awaiting approval"
             value={draftGroups.length}
@@ -286,7 +284,8 @@ export function GovernanceWorkflow({
             icon={Send}
           />
         </CardContent>
-      </Card>
+        </Card>
+      </div>
 
       {noQueues && (
         <EmptyState

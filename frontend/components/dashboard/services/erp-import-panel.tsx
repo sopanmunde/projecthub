@@ -22,7 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FilePickerButton } from "@/components/ui/file-picker";
 import {
   Select,
   SelectContent,
@@ -235,10 +235,11 @@ export function ErpImportWorkflowPanel({
             </Field>
             <Field>
               <FieldLabel>ERP CSV File</FieldLabel>
-              <Input
-                type="file"
+              <FilePickerButton
                 accept=".csv"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                fileName={file?.name}
+                fileSize={file?.size}
+                onFileSelect={setFile}
               />
             </Field>
             <div className="flex items-end">

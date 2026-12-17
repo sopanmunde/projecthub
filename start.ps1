@@ -97,8 +97,8 @@ try {
 
   # 4. Start Next.js frontend
   Write-Host "==> Starting Next.js frontend at http://localhost:3000 ..." -ForegroundColor Cyan
-  Write-Host "    Demo login password: Password123!" -ForegroundColor DarkGray
-  Write-Host "    Accounts: admin@prakalp.edu | principal@prakalp.edu | mentor@prakalp.edu | student@prakalp.edu" -ForegroundColor DarkGray
+  if ($env:AUTO_SEED_DEMO -eq "true") { Write-Host "    Demo login password: Password123!" -ForegroundColor DarkGray }
+  if ($env:AUTO_SEED_DEMO -eq "true") { Write-Host "    Accounts: admin@prakalp.edu | principal@prakalp.edu | mentor@prakalp.edu | student@prakalp.edu" -ForegroundColor DarkGray }
   Push-Location (Join-Path $Root "frontend")
   try { bun run dev } finally { Pop-Location }
 }

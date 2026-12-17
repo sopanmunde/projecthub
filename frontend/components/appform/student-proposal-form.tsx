@@ -133,7 +133,7 @@ export function StudentProposalForm({ onSubmitted }: { onSubmitted?: () => void 
         registrationApi.listFacultyGuides().catch(() => [] as FacultyGuideDto[]),
       ]);
       const cfg = await registrationApi.getSettings().catch(() => null);
-      if (cfg) setSettings(cfg);
+      if (cfg) setSettings({ ...settings, ...cfg });
       setDepartments(depts);
       setAcademicYears(ays);
       setFacultyGuides(guides);

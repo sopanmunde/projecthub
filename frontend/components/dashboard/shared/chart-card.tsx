@@ -30,7 +30,7 @@ export function ChartCard({
   className,
 }: ChartCardProps) {
   return (
-    <Card className={cn("gap-4 py-5 shadow-xs", className)}>
+    <Card className={cn("h-full gap-4 py-5 shadow-xs", className)}>
       <CardHeader className="px-5">
         <CardTitle className="text-base font-semibold leading-snug">{title}</CardTitle>
         {description && <CardDescription className="text-xs">{description}</CardDescription>}

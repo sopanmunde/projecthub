@@ -337,36 +337,42 @@ function AdminDashboardInner() {
               title="Total Students"
               value={studentsCount}
               icon={GraduationCap}
+              tone="blue"
               subtitle="registered students"
             />
             <DashboardStatCard
               title="Total Faculty"
               value={facultyCount}
               icon={Users}
+              tone="emerald"
               subtitle="faculty & mentors"
             />
             <DashboardStatCard
               title="Departments"
               value={overview?.total_departments ?? departments.length}
               icon={Building2}
+              tone="violet"
               subtitle="active departments"
             />
             <DashboardStatCard
               title="Total Projects"
               value={overview?.total_projects ?? projects.length}
               icon={FolderKanban}
+              tone="amber"
               subtitle="all statuses"
             />
             <DashboardStatCard
               title="Pending Approvals"
               value={pendingApprovals}
               icon={Clock}
+              tone="rose"
               subtitle="need attention"
             />
             <DashboardStatCard
               title="Academic Year"
               value={overview?.active_academic_year ?? "Not set"}
               icon={CalendarClock}
+              tone="blue"
               subtitle="current active year"
             />
           </div>

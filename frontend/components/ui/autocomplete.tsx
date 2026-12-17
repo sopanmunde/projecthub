@@ -55,7 +55,7 @@ function Autocomplete({
           role="combobox"
           aria-expanded={open}
           className={cn(
-            "w-full justify-between font-normal",
+            "w-full justify-between bg-card font-normal",
             !selected && "text-muted-foreground",
             className
           )}

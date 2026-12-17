@@ -10,6 +10,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock3,
+  Copy,
   FileText,
   FileUp,
   FolderKanban,
@@ -17,10 +18,9 @@ import {
   ListTodo,
   Lock,
   MessageSquare,
-  Plus,
   Send,
-  Sparkles,
   Target,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -42,14 +42,17 @@ import {
 } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { StudentProposalForm } from "@/components/appform/student-proposal-form";
 import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
-import { EditCountdownBadge } from "@/components/dashboard/shared/edit-countdown-badge";
+import { ProposalAnalyticsCard } from "@/components/dashboard/student/proposal-analytics-card";
+import { SquircleIcon, type IconTone } from "@/components/dashboard/shared/icon-badge";
+import { StudentWelcomeBanner } from "@/components/dashboard/student/student-welcome-banner";
 import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
-import { PdfPreviewDialog } from "@/components/dashboard/shared/pdf-preview-dialog";
+import { AcademicProjectCard } from "@/components/dashboard/shared/academic-project-card";
 import { PublicProjectsPanel } from "@/components/dashboard/shared/public-projects-panel";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
 import { DashboardStatCard } from "@/components/dashboard/shared/stat-card";
@@ -67,6 +70,16 @@ import {
   SubmissionsPanel,
 } from "@/components/dashboard/services/student-faculty-panels";
 import { ProjectLifecycleStepper } from "@/components/project/lifecycle/stepper";
+import {
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+  TimelineTitle,
+} from "@/components/reui/timeline";
 import {
   apiFetch,
   workspaceApi,
@@ -258,42 +271,30 @@ function StudentDashboardInner() {
     return <ErrorState title="Could not load Student Workspace" description={error} onRetry={() => loadData()} />;
   }
 
-  const quickServices = [
-    { title: "My Group", desc: "Members, join code & guide", href: "/dashboard/student?view=group", icon: Users },
-    { title: "Topic Proposal", desc: "Draft and submit your idea", href: "/dashboard/student?view=proposal", icon: FileText },
-    { title: "Tasks & Milestones", desc: "Track deliverables and progress", href: "/dashboard/student?view=milestones", icon: Target },
-    { title: "Uploads", desc: "Submit files and versions", href: "/dashboard/student?view=uploads", icon: FileUp },
-    { title: "Feedback", desc: "Guide comments and meetings", href: "/dashboard/student?view=feedback", icon: MessageSquare },
-    { title: "Reviews & Marks", desc: "Schedules, scores and grades", href: "/dashboard/student?view=reviews", icon: GraduationCap },
-  ];
+  const quickServices: {
+    title: string;
+    desc: string;
+    href: string;
+    icon: typeof Users;
+    tone: IconTone;
+  }[] = [
+      { title: "My Group", desc: "Members, join code & guide", href: "/dashboard/student?view=group", icon: Users, tone: "blue" },
+      { title: "Topic Proposal", desc: "Draft and submit your idea", href: "/dashboard/student?view=proposal", icon: FileText, tone: "emerald" },
+      { title: "Tasks & Milestones", desc: "Track deliverables and progress", href: "/dashboard/student?view=milestones", icon: Target, tone: "violet" },
+      { title: "Uploads", desc: "Submit files and versions", href: "/dashboard/student?view=uploads", icon: FileUp, tone: "amber" },
+      { title: "Feedback", desc: "Guide comments and meetings", href: "/dashboard/student?view=feedback", icon: MessageSquare, tone: "rose" },
+      { title: "Reviews & Marks", desc: "Schedules, scores and grades", href: "/dashboard/student?view=reviews", icon: GraduationCap, tone: "emerald" },
+    ];
 
   return (
     <RolePageShell config={STUDENT_CFG} activeView={activeView} refreshing={refreshing} onRefresh={() => loadData(true)}>
       {activeView === "dashboard" && overview && (
         <div className="space-y-6">
-          <Card className="shadow-xs">
-            <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-              <div className="space-y-2">
-                <Badge variant="secondary" className="w-fit gap-1.5">
-                  <Sparkles className="size-3.5 text-primary" />
-                  Student Workspace
-                </Badge>
-                <div>
-                  <h2 className="text-xl font-semibold tracking-tight">Welcome back{session?.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{overview.student_next_step ?? "Track your project, tasks, feedback, and submissions in one place."}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {primaryGroup && <EditCountdownBadge editDeadline={primaryGroup.edit_deadline} status={primaryGroup.status} />}
-                <Button asChild>
-                  <Link href="/appform"><Plus className="mr-1.5 size-4" />Registration Wizard</Link>
-                </Button>
-                <Button variant="outline" asChild>
-                  <Link href="/dashboard/student?view=public-projects">Public Projects <ArrowUpRight className="ml-1.5 size-4" /></Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <StudentWelcomeBanner
+            firstName={session?.user?.name?.split(" ")[0]}
+            nextStep={overview.student_next_step}
+            primaryGroup={primaryGroup}
+          />
 
           <AdmincnOverviewGrid
             {...buildAdmincnOverviewProps({
@@ -308,101 +309,252 @@ function StudentDashboardInner() {
 
           <ProjectLifecycleStepper currentStage={lifecycleInfo.stage} stageStatuses={lifecycleInfo.statuses} />
 
-          {primaryGroup && <WorkflowTimelineCard group={primaryGroup} />}
+          {primaryGroup && (
+            <div className="grid gap-4 xl:grid-cols-12">
+              <WorkflowTimelineCard
+                group={primaryGroup}
+                className={
+                  primaryGroup.projects.length > 0
+                    ? "xl:col-span-4"
+                    : "xl:col-span-12"
+                }
+              />
 
-          {primaryGroup && primaryGroup.projects.length > 0 && (
-            <WireframeCard
-              title="Submitted Project Proposals"
-              subtitle="All 3 preference proposals, visibility settings, PDFs, and review feedback"
-              action={<Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/appform">Manage in Wizard</Link></Button>}
-            >
-              <div className="grid gap-3 md:grid-cols-3">
-                {primaryGroup.projects.map((p) => (
-                  <div key={p.id} className={`flex flex-col justify-between gap-3 rounded-lg border p-3.5 ${p.is_selected ? "border-emerald-500/40 bg-emerald-500/5" : ""}`}>
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <Badge variant="outline" className="text-[11px]">Pref #{p.preference_order ?? 1}</Badge>
-                        {p.is_selected ? (
-                          <Badge className="bg-emerald-600 text-white text-[11px]">Selected</Badge>
-                        ) : (
-                          <Badge variant="secondary" className="text-[11px]">{p.visibility ?? "PRIVATE"}</Badge>
-                        )}
-                      </div>
-                      <p className="text-sm font-semibold leading-snug">{p.title}</p>
-                      <p className="line-clamp-3 text-xs text-muted-foreground">{p.abstract}</p>
-                      {p.guide_comment && (
-                        <p className="rounded bg-muted/50 p-2 text-[11px]">
-                          <span className="font-medium">Guide:</span> {p.guide_comment}
-                        </p>
-                      )}
-                      {p.hod_comment && (
-                        <p className="rounded bg-muted/50 p-2 text-[11px]">
-                          <span className="font-medium">HOD:</span> {p.hod_comment}
-                        </p>
+              {primaryGroup.projects.length > 0 && (
+                <WireframeCard
+                  title="Submitted Project Proposals"
+                  subtitle="All 3 preference proposals, visibility settings, PDFs, and review feedback"
+                  className="xl:col-span-8"
+                  action={<Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/appform">Manage in Wizard</Link></Button>}
+                >
+                  <div className="grid h-full gap-6 md:grid-cols-12 md:divide-x md:divide-border/80">
+                    <div className="flex flex-col md:col-span-7 md:pr-5">
+                      {primaryGroup.projects.length === 1 ? (
+                        (() => {
+                          const p = primaryGroup.projects[0];
+                          const initials = primaryGroup.members.map(
+                            (m) =>
+                              `${m.first_name?.[0] ?? ""}${m.last_name?.[0] ?? ""}`.toUpperCase() ||
+                              "ST"
+                          );
+                          return (
+                            <AcademicProjectCard
+                              id={p.id}
+                              title={p.title}
+                              subtitle={`Guide: ${guideName}`}
+                              abstract={p.abstract}
+                              domain={p.domain}
+                              status={p.status}
+                              preferenceOrder={p.preference_order}
+                              visibility={p.visibility}
+                              isSelected={p.is_selected}
+                              pdfFileName={p.pdf_file_name}
+                              pdfFileSize={p.pdf_file_size}
+                              guideComment={p.guide_comment}
+                              hodComment={p.hod_comment}
+                              deadlineLabel={
+                                primaryGroup.edit_deadline
+                                  ? new Date(primaryGroup.edit_deadline).toLocaleDateString()
+                                  : undefined
+                              }
+                              memberInitials={initials.length > 0 ? initials : ["ST"]}
+                              memberCount={primaryGroup.members.length}
+                              commentCount={feedback.length}
+                              borderless
+                            />
+                          );
+                        })()
+                      ) : (
+                        <Tabs defaultValue={primaryGroup.projects[0]?.id} className="flex h-full flex-col gap-4">
+                          <TabsList className="w-fit">
+                            {primaryGroup.projects.map((p, idx) => (
+                              <TabsTrigger key={p.id} value={p.id} className="text-xs">
+                                Pref #{p.preference_order ?? idx + 1}
+                                {p.is_selected ? " · Selected" : ""}
+                              </TabsTrigger>
+                            ))}
+                          </TabsList>
+                          {primaryGroup.projects.map((p) => {
+                            const initials = primaryGroup.members.map(
+                              (m) =>
+                                `${m.first_name?.[0] ?? ""}${m.last_name?.[0] ?? ""}`.toUpperCase() ||
+                                "ST"
+                            );
+                            return (
+                              <TabsContent key={p.id} value={p.id} className="mt-0 flex-1">
+                                <AcademicProjectCard
+                                  id={p.id}
+                                  title={p.title}
+                                  subtitle={`Guide: ${guideName}`}
+                                  abstract={p.abstract}
+                                  domain={p.domain}
+                                  status={p.status}
+                                  preferenceOrder={p.preference_order}
+                                  visibility={p.visibility}
+                                  isSelected={p.is_selected}
+                                  pdfFileName={p.pdf_file_name}
+                                  pdfFileSize={p.pdf_file_size}
+                                  guideComment={p.guide_comment}
+                                  hodComment={p.hod_comment}
+                                  deadlineLabel={
+                                    primaryGroup.edit_deadline
+                                      ? new Date(primaryGroup.edit_deadline).toLocaleDateString()
+                                      : undefined
+                                  }
+                                  memberInitials={initials.length > 0 ? initials : ["ST"]}
+                                  memberCount={primaryGroup.members.length}
+                                  commentCount={feedback.length}
+                                  borderless
+                                />
+                              </TabsContent>
+                            );
+                          })}
+                        </Tabs>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-t pt-2">
-                      <StatusBadge status={p.status} />
-                      <PdfPreviewDialog projectId={p.id} projectTitle={p.title} fileName={p.pdf_file_name} fileSize={p.pdf_file_size} />
+                    <div className="border-t border-border/80 pt-5 md:col-span-5 md:border-t-0 md:pt-0 md:pl-2">
+                      <ProposalAnalyticsCard
+                        group={primaryGroup}
+                        taskProgress={taskProgress}
+                        completedTasks={completedTasks}
+                        totalTasks={totalTasks}
+                        borderless
+                        workflowPct={
+                          primaryGroup.final_decision === "Approved" || primaryGroup.workflow_stage === "Completed"
+                            ? 100
+                            : primaryGroup.guide_allocations && primaryGroup.guide_allocations.length > 0
+                              ? 71
+                              : primaryGroup.selected_proposal_id || primaryGroup.projects.some((p) => p.is_selected)
+                                ? 57
+                                : primaryGroup.submitted_at || primaryGroup.status === "SUBMITTED"
+                                  ? 29
+                                  : 14
+                        }
+                      />
                     </div>
                   </div>
-                ))}
-              </div>
-            </WireframeCard>
+                </WireframeCard>
+              )}
+            </div>
           )}
 
           <div className="grid gap-4 xl:grid-cols-12">
-            <WireframeCard title="Project Progress" subtitle="Your current milestone completion at a glance" className="xl:col-span-8" highlighted>
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium">{primaryProject?.title ?? "No project selected yet"}</p>
-                    <p className="text-xs text-muted-foreground">{primaryProject?.domain ?? "Choose a domain when creating your proposal"}</p>
-                  </div>
-                  {overview.student_project_status ? <StatusBadge status={overview.student_project_status} /> : <Badge variant="secondary">No status</Badge>}
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>Task completion</span>
-                    <span className="font-medium text-foreground">{taskProgress}%</span>
-                  </div>
-                  <Progress value={taskProgress} className="h-2" />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Guide</p>
-                    <p className="mt-1 text-sm font-medium">{guideName}</p>
-                  </div>
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Group</p>
-                    <p className="mt-1 text-sm font-medium">{primaryGroup?.name ?? "No group yet"}</p>
-                  </div>
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Next deadline</p>
-                    <p className="mt-1 text-sm font-medium">{overview.student_next_deadline ? formatDate(overview.student_next_deadline.due_at) : "No upcoming deadline"}</p>
-                  </div>
-                </div>
+            <div className="flex flex-col gap-3 xl:col-span-8">
+              <div>
+                <h3 className="text-base font-semibold tracking-tight">Project Progress</h3>
+                <p className="text-xs text-muted-foreground">Your current milestone completion at a glance</p>
               </div>
-            </WireframeCard>
+              <Card className="flex-1 border-border shadow-xs">
+                <CardContent className="p-5">
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        {/* Circular Radial Progress Ring */}
+                        <div className="relative flex size-14 shrink-0 items-center justify-center">
+                          <svg className="size-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+                            <circle
+                              cx="28"
+                              cy="28"
+                              r="22"
+                              strokeWidth="5"
+                              fill="none"
+                              className="stroke-muted"
+                            />
+                            <circle
+                              cx="28"
+                              cy="28"
+                              r="22"
+                              strokeWidth="5"
+                              fill="none"
+                              strokeLinecap="round"
+                              strokeDasharray={138.23}
+                              strokeDashoffset={138.23 - (138.23 * taskProgress) / 100}
+                              className="stroke-primary transition-all duration-500"
+                            />
+                          </svg>
+                          <span className="absolute font-mono text-xs font-semibold tabular-nums">
+                            {taskProgress}%
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold">{primaryProject?.title ?? "No project selected yet"}</p>
+                          <p className="text-xs text-muted-foreground">{primaryProject?.domain ?? "Choose a domain when creating your proposal"}</p>
+                        </div>
+                      </div>
+                      {overview.student_project_status ? <StatusBadge status={overview.student_project_status} /> : <Badge variant="secondary">No status</Badge>}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Task &amp; Milestone Completion</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {completedTasks} / {totalTasks} tasks ({taskProgress}%)
+                        </span>
+                      </div>
+                      <Progress value={taskProgress} className="h-2" />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3">
+                        <SquircleIcon icon={UserCheck} tone="emerald" size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-muted-foreground">Faculty Guide</p>
+                          <p className="truncate text-sm font-medium">{guideName}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3">
+                        <SquircleIcon icon={Users} tone="blue" size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-muted-foreground">Project Group</p>
+                          <p className="truncate text-sm font-medium">{primaryGroup?.name ?? "No group yet"}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3">
+                        <SquircleIcon icon={CalendarClock} tone="amber" size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-muted-foreground">Next Deadline</p>
+                          <p className="truncate text-sm font-medium">{overview.student_next_deadline ? formatDate(overview.student_next_deadline.due_at) : "No upcoming deadline"}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
 
             <WireframeCard title="Upcoming Deadlines" subtitle="Milestones and review schedules" className="xl:col-span-4">
               {upcomingDeadlines.length === 0 ? (
                 <EmptyState title="No upcoming deadlines" description="Milestone and review dates will appear here." icon={CalendarClock} compact />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <Timeline defaultValue={1} className="pt-1">
                   {upcomingDeadlines.map((item, idx) => (
-                    <React.Fragment key={`${item.kind}-${item.title}-${idx}`}>
-                      <Item size="sm">
-                        <ItemMedia variant="icon"><CalendarClock className="size-3.5 text-primary" /></ItemMedia>
-                        <ItemContent>
-                          <ItemTitle className="text-xs">{item.title}</ItemTitle>
-                          <ItemDescription className="text-xs">{item.kind} • {formatDate(item.date)}</ItemDescription>
-                        </ItemContent>
-                      </Item>
-                      {idx < upcomingDeadlines.length - 1 && <ItemSeparator />}
-                    </React.Fragment>
+                    <TimelineItem
+                      key={`${item.kind}-${item.title}-${idx}`}
+                      step={idx + 1}
+                      className="pb-5 last:pb-0"
+                    >
+                      <TimelineHeader>
+                        <TimelineSeparator />
+                        <TimelineDate className="font-mono text-[11px]">
+                          {formatDate(item.date)}
+                        </TimelineDate>
+                        <TimelineTitle className="text-xs font-semibold">
+                          {item.title}
+                        </TimelineTitle>
+                        <TimelineIndicator
+                          className={
+                            idx === 0
+                              ? "border-primary bg-primary text-primary-foreground ring-4 ring-primary/15"
+                              : "border-border bg-muted"
+                          }
+                        />
+                      </TimelineHeader>
+                      <TimelineContent className="text-xs">
+                        {item.kind}
+                      </TimelineContent>
+                    </TimelineItem>
                   ))}
-                </ItemGroup>
+                </Timeline>
               )}
             </WireframeCard>
           </div>
@@ -418,9 +570,7 @@ function StudentDashboardInner() {
                 <Link key={svc.href} href={svc.href} className="group">
                   <Card className="h-full gap-0 py-0 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm">
                     <CardContent className="flex items-start gap-3 p-4">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted text-primary">
-                        <svc.icon className="size-4" />
-                      </div>
+                      <SquircleIcon icon={svc.icon} tone={svc.tone} size="md" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium leading-tight group-hover:text-primary">{svc.title}</p>
                         <p className="mt-1 text-xs text-muted-foreground">{svc.desc}</p>
@@ -434,32 +584,38 @@ function StudentDashboardInner() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-12">
-            <WireframeCard
-              title="My Tasks"
-              subtitle="Open work assigned to you"
-              className="xl:col-span-7"
-              action={<Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/dashboard/student?view=milestones">View all</Link></Button>}
-            >
-              {openTasks.length === 0 ? (
-                <EmptyState title="No open tasks" description="You're all caught up. New tasks from milestones will appear here." icon={CheckCircle2} compact />
-              ) : (
-                <ItemGroup className="rounded-lg border">
-                  {openTasks.slice(0, 5).map((t, idx) => (
-                    <React.Fragment key={t.id}>
-                      <Item size="sm">
-                        <ItemMedia variant="icon"><Clock3 className="size-3.5 text-primary" /></ItemMedia>
-                        <ItemContent>
-                          <ItemTitle className="text-xs">{t.title}</ItemTitle>
-                          <ItemDescription className="text-xs">{t.milestoneTitle} • {t.due_date ? formatDate(t.due_date) : "No due date"}</ItemDescription>
-                        </ItemContent>
-                        <ItemActions><StatusBadge status={t.status} /></ItemActions>
-                      </Item>
-                      {idx < Math.min(5, openTasks.length) - 1 && <ItemSeparator />}
-                    </React.Fragment>
-                  ))}
-                </ItemGroup>
-              )}
-            </WireframeCard>
+            <div className="flex flex-col gap-3 xl:col-span-7">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold tracking-tight">My Tasks</h3>
+                  <p className="text-xs text-muted-foreground">Open work assigned to you</p>
+                </div>
+                <Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/dashboard/student?view=milestones">View all</Link></Button>
+              </div>
+              <Card className="flex-1 shadow-xs">
+                <CardContent className="p-5">
+                  {openTasks.length === 0 ? (
+                    <EmptyState title="No open tasks" description="You're all caught up. New tasks from milestones will appear here." icon={CheckCircle2} compact />
+                  ) : (
+                    <ItemGroup className="rounded-lg border">
+                      {openTasks.slice(0, 5).map((t, idx) => (
+                        <React.Fragment key={t.id}>
+                          <Item size="sm">
+                            <ItemMedia variant="icon"><Clock3 className="size-3.5 text-primary" /></ItemMedia>
+                            <ItemContent>
+                              <ItemTitle className="text-xs">{t.title}</ItemTitle>
+                              <ItemDescription className="text-xs">{t.milestoneTitle} • {t.due_date ? formatDate(t.due_date) : "No due date"}</ItemDescription>
+                            </ItemContent>
+                            <ItemActions><StatusBadge status={t.status} /></ItemActions>
+                          </Item>
+                          {idx < Math.min(5, openTasks.length) - 1 && <ItemSeparator />}
+                        </React.Fragment>
+                      ))}
+                    </ItemGroup>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
 
             <WireframeCard
               title="My Group"
@@ -470,32 +626,82 @@ function StudentDashboardInner() {
               {!primaryGroup ? (
                 <EmptyState title="Not in a group yet" description="Create a new team or join with a code." icon={Users} compact action={<Button size="sm" asChild><Link href="/dashboard/student?view=group">Create / Join Group</Link></Button>} />
               ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <Users className="size-4 text-primary" />
-                      <span className="truncate">{primaryGroup.name}</span>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <SquircleIcon icon={Users} tone="blue" size="md" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{primaryGroup.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {primaryGroup.members.length}/{primaryGroup.max_members} members · {primaryGroup.status.replaceAll("_", " ")}
+                        </p>
+                      </div>
                     </div>
-                    <Badge variant="outline" className="font-mono text-[11px]">{primaryGroup.join_code}</Badge>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1.5 font-mono text-[11px]"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(primaryGroup.join_code);
+                        toast.success(`Copied join code ${primaryGroup.join_code}`);
+                      }}
+                    >
+                      {primaryGroup.join_code}
+                      <Copy className="size-3 text-muted-foreground" />
+                    </Button>
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg border p-3">
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-lg border border-border/70 bg-muted/35 p-3">
                       <p className="text-[11px] text-muted-foreground">Project</p>
-                      <p className="mt-1 line-clamp-2 text-xs font-medium">{primaryProject?.title ?? "No proposal yet"}</p>
+                      <p className="mt-1 line-clamp-2 text-xs font-semibold text-foreground">{primaryProject?.title ?? "No proposal yet"}</p>
                     </div>
-                    <div className="rounded-lg border p-3">
-                      <p className="text-[11px] text-muted-foreground">Guide</p>
-                      <p className="mt-1 text-xs font-medium">{guideName}</p>
+                    <div className="rounded-lg border border-border/70 bg-muted/35 p-3">
+                      <p className="text-[11px] text-muted-foreground">Faculty Guide</p>
+                      <p className="mt-1 truncate text-xs font-semibold text-foreground">{guideName}</p>
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] text-muted-foreground">Members</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {primaryGroup.members.map((m) => (
-                        <Badge key={m.id} variant={m.is_leader ? "default" : "secondary"} className="text-[11px]">
-                          {m.first_name} {m.last_name}{m.is_leader ? " (Leader)" : ""}
-                        </Badge>
-                      ))}
+
+                  <div className="space-y-2 border-t border-border/70 pt-3">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Team Members</span>
+                      <span className="font-mono">{primaryGroup.members.length} Active</span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {primaryGroup.members.map((m) => {
+                        const memberInitials = `${m.first_name?.[0] ?? ""}${m.last_name?.[0] ?? ""}`.toUpperCase() || "ST";
+                        return (
+                          <div
+                            key={m.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${m.is_leader
+                                  ? "bg-primary text-primary-foreground"
+                                  : "border border-border bg-card text-foreground"
+                                  }`}
+                              >
+                                {memberInitials}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-medium text-foreground">
+                                  {m.first_name} {m.last_name}
+                                </p>
+                                <p className="truncate font-mono text-[10px] text-muted-foreground">
+                                  {m.roll_no}
+                                </p>
+                              </div>
+                            </div>
+                            {m.is_leader && (
+                              <Badge variant="secondary" className="shrink-0 text-[10px]">
+                                Leader
+                              </Badge>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

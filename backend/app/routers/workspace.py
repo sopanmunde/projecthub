@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.database import get_db
 from app.deps import (
     assert_department_scope,
+    in_department_scope,
     get_current_user,
     get_primary_role_name,
     get_role_names,
@@ -733,6 +734,8 @@ def create_submission(
 
     if payload.milestone_id:
         ms = db.get(Milestone, payload.milestone_id)
+        if not ms or ms.project_id != project.id:
+            raise HTTPException(status_code=400, detail="Milestone does not belong to this project.")
         if ms and ms.status in {"PENDING", "RETURNED"}:
             ms.status = "SUBMITTED"
 
@@ -1866,6 +1869,7 @@ def get_review_attendance(
     review = db.get(Review, review_id)
     if not review:
         raise HTTPException(status_code=404, detail="Review not found.")
+    _get_project_checked(db, current_user, review.project_id)
     names = _user_names_map(db)
     rows = list(db.scalars(select(Attendance).where(Attendance.review_id == review_id)).all())
     return [
@@ -1892,8 +1896,12 @@ def submit_review_attendance(
     review = db.get(Review, review_id)
     if not review:
         raise HTTPException(status_code=404, detail="Review not found.")
+    project = _get_project_checked(db, current_user, review.project_id)
+    member_ids = {m.user_id for m in project.group.members if m.user_id}
     now = datetime.now(timezone.utc)
     for entry in payload.entries:
+        if entry.student_id not in member_ids:
+            raise HTTPException(status_code=400, detail="Attendance can only be recorded for students in the project group.")
         existing = db.scalar(
             select(Attendance).where(
                 Attendance.review_id == review_id,
@@ -1976,10 +1984,25 @@ def create_principal_query(
     current_user: User = Depends(require_permission("queries.manage")),
     db: Session = Depends(get_db),
 ) -> PrincipalQueryOut:
+    target_user = db.get(User, payload.target_user_id) if payload.target_user_id else None
+    if payload.target_user_id and not target_user:
+        raise HTTPException(status_code=404, detail="Target user not found.")
+    if payload.department_id:
+        assert_department_scope(db, current_user, payload.department_id)
+    if payload.group_id:
+        group = db.get(Group, payload.group_id)
+        if not group:
+            raise HTTPException(status_code=404, detail="Group not found.")
+        assert_department_scope(db, current_user, group.department_id)
+    if target_user and target_user.department_id:
+        assert_department_scope(db, current_user, target_user.department_id)
+    if not user_has_role(db, current_user, "PRINCIPAL", "ADMIN") and not payload.target_user_id:
+        raise HTTPException(status_code=400, detail="Target user is required.")
+
     pq = PrincipalQuery(
         created_by=current_user.id,
         target_user_id=payload.target_user_id,
-        department_id=payload.department_id,
+        department_id=payload.department_id or (target_user.department_id if target_user else None),
         group_id=payload.group_id,
         subject=payload.subject.strip(),
         message=payload.message.strip(),
@@ -2005,7 +2028,8 @@ def create_principal_query(
         new_value={"subject": pq.subject, "target_user_id": str(payload.target_user_id) if payload.target_user_id else None},
     )
     db.commit()
-    return list_principal_queries(current_user=current_user, db=db)[0]
+    rows = list_principal_queries(current_user=current_user, db=db)
+    return next((r for r in rows if r.id == pq.id), rows[0])
 
 
 @router.post("/queries/{query_id}/respond", response_model=PrincipalQueryOut)
@@ -2018,6 +2042,12 @@ def respond_principal_query(
     pq = db.get(PrincipalQuery, query_id)
     if not pq:
         raise HTTPException(status_code=404, detail="Query not found.")
+    is_privileged = user_has_role(db, current_user, "ADMIN", "PRINCIPAL")
+    is_target = pq.target_user_id == current_user.id
+    in_scope = pq.department_id is None or in_department_scope(db, current_user, pq.department_id)
+    if not (is_privileged or is_target or (in_scope and user_has_role(db, current_user, "HOD", "COORDINATOR"))):
+        raise HTTPException(status_code=403, detail="You do not have permission to respond to this query.")
+
     pq.response = payload.response.strip()
     pq.responded_by = current_user.id
     pq.responded_at = datetime.now(timezone.utc)

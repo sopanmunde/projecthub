@@ -43,6 +43,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { getRoleHome, hasAnyRole, type UserRole } from "@/lib/rbac";
 import { getMenuConfigForPath } from "@/lib/role-menus";
+import { useThemeCustomizer } from "@/components/theme-customizer";
 import { cn } from "@/lib/utils";
 
 const VIEW_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -83,9 +84,14 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
 
   const role = session?.user?.role;
   const menuCfg = getMenuConfigForPath(pathname, role);
+  const { settings } = useThemeCustomizer();
 
   return (
-    <Sidebar variant="floating" collapsible="icon" {...props}>
+    <Sidebar
+      variant={settings.sidebarVariant}
+      collapsible={settings.sidebarMode === "full" ? "none" : "icon"}
+      {...props}
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>

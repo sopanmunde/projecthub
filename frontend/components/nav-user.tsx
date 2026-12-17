@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { BadgeCheck, ChevronsUpDown, LogOut, ShieldCheck, ArrowRightLeft } from "lucide-react";
+import { BadgeCheck, ChevronsUpDown, LogOut, Settings, ShieldCheck, ArrowRightLeft } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -91,9 +91,15 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
-                <Link href="/settings">
+                <Link href="/profile">
                   <BadgeCheck className="mr-2 size-4" />
-                  Account & RBAC Profile
+                  My Profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/settings">
+                  <Settings className="mr-2 size-4" />
+                  Account Settings
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>

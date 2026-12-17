@@ -27,6 +27,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FilePickerButton } from "@/components/ui/file-picker";
 import { Input } from "@/components/ui/input";
 import {
   Item,
@@ -718,14 +719,12 @@ export function AdminUsersPanel({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center gap-3">
-            <Input
-              type="file"
+            <FilePickerButton
               accept=".csv,text/csv"
               disabled={importing}
-              onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
-                void handleBulkImport(f);
-                e.currentTarget.value = "";
+              label={importing ? "Importing..." : "Choose CSV File"}
+              onFileSelect={(f) => {
+                if (f) void handleBulkImport(f);
               }}
             />
             {importing && <Spinner className="size-4" />}

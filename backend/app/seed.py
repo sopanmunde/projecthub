@@ -275,7 +275,7 @@ def seed_demo_data(db: Session) -> None:
     proj1 = Project(
         group_id=group.id,
         title="AI-Assisted Academic Project Management",
-        abstract="A role-governed platform for managing college project lifecycles from proposal to publication with audits and approvals.",
+        abstract="Automated proposal evaluation, faculty workload balancing, and milestone tracking system for engineering capstones.",
         domain="Software Systems",
         preference_order=1,
         visibility="PUBLIC",

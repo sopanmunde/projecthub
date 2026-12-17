@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import re
+import secrets
 import uuid
 from datetime import datetime, timezone
 
@@ -186,9 +187,10 @@ def bulk_import_users(
     db: Session = Depends(get_db),
 ) -> list[UserPublic]:
     reader = csv.DictReader(io.StringIO(payload.csv_text))
-    required = {"email", "full_name", "password", "role"}
-    if not required.issubset({(h or "").strip().lower() for h in (reader.fieldnames or [])}):
-        raise HTTPException(status_code=400, detail="CSV must include headers: email,full_name,password,role")
+    headers = {(h or "").strip().lower() for h in (reader.fieldnames or [])}
+    required = {"email", "full_name", "role"}
+    if not required.issubset(headers):
+        raise HTTPException(status_code=400, detail="CSV must include headers: email,full_name,role[,password]")
 
     created: list[User] = []
     for row in reader:
@@ -204,10 +206,11 @@ def bulk_import_users(
             status_enum = UserStatus(status_value)
         except ValueError:
             raise HTTPException(status_code=400, detail=f"Invalid status for {email}.")
+        temp_password = (row.get("password") or "").strip() or secrets.token_urlsafe(12)
         user = User(
             email=email,
             full_name=(row.get("full_name") or email.split("@")[0]).strip(),
-            password_hash=hash_password((row.get("password") or "Password123!").strip()),
+            password_hash=hash_password(temp_password),
             status=status_enum,
             is_email_verified=True,
         )
@@ -430,6 +433,13 @@ class ProposalSettingsOut(BaseModel):
     email_enabled: bool = False
 
 
+class ProposalSettingsPublic(BaseModel):
+    min_proposals: int = 3
+    max_proposals: int = 3
+    max_pdf_size_kb: int = 200
+    edit_window_hours: int = 48
+
+
 class ProposalSettingsUpdate(BaseModel):
     min_proposals: int | None = Field(default=None, ge=1, le=3)
     max_proposals: int | None = Field(default=None, ge=1, le=3)
@@ -447,6 +457,21 @@ def get_system_settings(
     row = db.scalar(select(SystemSetting).where(SystemSetting.key == "proposal_config"))
     val = row.value if row and isinstance(row.value, dict) else {}
     return ProposalSettingsOut(**val)
+
+
+@router.get("/settings/public", response_model=ProposalSettingsPublic)
+def get_public_settings(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProposalSettingsPublic:
+    row = db.scalar(select(SystemSetting).where(SystemSetting.key == "proposal_config"))
+    val = row.value if row and isinstance(row.value, dict) else {}
+    return ProposalSettingsPublic(
+        min_proposals=int(val.get("min_proposals", 3)),
+        max_proposals=int(val.get("max_proposals", 3)),
+        max_pdf_size_kb=int(val.get("max_pdf_size_kb", 200)),
+        edit_window_hours=int(val.get("edit_window_hours", 48)),
+    )
 
 
 @router.patch("/settings", response_model=ProposalSettingsOut)
@@ -880,7 +905,7 @@ def download_import_errors_csv(
     return Response(
         content=buf.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="import_errors_{batch.id}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="import_errors_{batch.id}.csv"', "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -953,7 +978,7 @@ def confirm_erp_import(
         user = User(
             email=email,
             full_name=item["full_name"],
-            password_hash=hash_password("ChangeMe@123"),
+            password_hash=hash_password(secrets.token_urlsafe(12)),
             status=UserStatus.ACTIVE,
             department_id=dept_id,
             phone=item.get("phone"),
@@ -1004,7 +1029,7 @@ def confirm_erp_import(
                 u = User(
                     email=email,
                     full_name=data.get("full_name") or "Imported User",
-                    password_hash=hash_password("ChangeMe@123"),
+                    password_hash=hash_password(secrets.token_urlsafe(12)),
                     status=UserStatus.ACTIVE,
                     department_id=dept_id,
                 )

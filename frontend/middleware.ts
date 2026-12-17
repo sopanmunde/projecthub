@@ -1,8 +1,8 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { canAccessRoute, getRoleHome } from "@/lib/rbac";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/appform", "/settings", "/unauthorized"];
+const PROTECTED_PREFIXES = ["/dashboard", "/appform", "/profile", "/settings", "/unauthorized"];
 const AUTH_ROUTES = ["/sign-in", "/sign-up"];
 
 export default auth((req) => {
@@ -31,25 +31,6 @@ export default auth((req) => {
   }
 
   if (!canAccessRoute(sessionRoles, pathname)) {
-    // Best-effort audit log (do not block redirect on failure)
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? process.env.FASTAPI_URL ?? "http://localhost:8000";
-      const token = session.accessToken;
-      if (token) {
-        void fetch(`${baseUrl}/api/v1/admin/audit-log`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            action: "dashboard_access_blocked",
-            entity: "route",
-            entity_id: pathname,
-          }),
-        }).catch(() => {});
-      }
-    } catch {}
     return NextResponse.redirect(new URL("/unauthorized", req.url));
   }
 

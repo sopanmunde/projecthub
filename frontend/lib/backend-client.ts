@@ -570,6 +570,13 @@ export interface ProposalSettingsDto {
   email_enabled: boolean;
 }
 
+export interface ProposalSettingsPublicDto {
+  min_proposals: number;
+  max_proposals: number;
+  max_pdf_size_kb: number;
+  edit_window_hours: number;
+}
+
 export async function uploadProposalPdf(projectId: string, file: File): Promise<ProjectDto> {
   const form = new FormData();
   form.append("file", file);
@@ -623,7 +630,8 @@ export const registrationApi = {
     const qs = sp.toString();
     return apiFetch<ProjectDto[]>(`/projects/public${qs ? `?${qs}` : ""}`);
   },
-  getSettings: () => apiFetch<ProposalSettingsDto>("/admin/settings"),
+  getSettings: () => apiFetch<ProposalSettingsPublicDto>("/admin/settings/public"),
+  getAdminSettings: () => apiFetch<ProposalSettingsDto>("/admin/settings"),
   updateSettings: (payload: Partial<ProposalSettingsDto>) =>
     apiFetch<ProposalSettingsDto>("/admin/settings", { method: "PATCH", body: JSON.stringify(payload) }),
 };
@@ -804,6 +812,11 @@ export const cpmsApi = {
     }),
   logExport: (payload: { export_type: string; file_format: "CSV" | "PDF" | "EXCEL" | "JSON"; record_count: number }) =>
     apiFetch<{ id: string }>("/workspace/exports/log", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  changePassword: (payload: { current_password: string; new_password: string }) =>
+    apiFetch<{ message: string }>("/auth/change-password", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

@@ -3,12 +3,10 @@
 import * as React from "react";
 import { Globe, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AcademicProjectCard } from "@/components/dashboard/shared/academic-project-card";
+import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EmptyState } from "@/components/dashboard/shared/empty-state";
-import { PdfPreviewDialog } from "@/components/dashboard/shared/pdf-preview-dialog";
-import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { listDepartments, registrationApi, type DepartmentDto, type ProjectDto } from "@/lib/backend-client";
 
 export function PublicProjectsPanel() {
@@ -81,38 +79,23 @@ export function PublicProjectsPanel() {
           compact
         />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {projects.map((p) => (
-            <Card key={p.id} className="shadow-xs">
-              <CardContent className="space-y-2.5 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold leading-snug">{p.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.group_name ?? "Group"} {p.department_name ? `· ${p.department_name}` : ""}
-                    </p>
-                  </div>
-                  <StatusBadge status={p.status} />
-                </div>
-                <p className="line-clamp-3 text-xs text-muted-foreground">{p.abstract}</p>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-1.5">
-                    <Badge variant="outline" className="text-[11px]">
-                      {p.domain || "General"}
-                    </Badge>
-                    <Badge variant="secondary" className="text-[11px]">
-                      Public · Read-Only
-                    </Badge>
-                  </div>
-                  <PdfPreviewDialog
-                    projectId={p.id}
-                    projectTitle={p.title}
-                    fileName={p.pdf_file_name}
-                    fileSize={p.pdf_file_size}
-                  />
-                </div>
-              </CardContent>
-            </Card>
+            <AcademicProjectCard
+              key={p.id}
+              id={p.id}
+              title={p.title}
+              subtitle={`${p.group_name ?? "Group"}${p.department_name ? ` · ${p.department_name}` : ""}`}
+              abstract={p.abstract}
+              domain={p.domain}
+              status={p.status}
+              preferenceOrder={p.preference_order}
+              visibility="PUBLIC"
+              isSelected={p.is_selected}
+              pdfFileName={p.pdf_file_name}
+              pdfFileSize={p.pdf_file_size}
+              badgeText="Public · Read-Only"
+            />
           ))}
         </div>
       )}

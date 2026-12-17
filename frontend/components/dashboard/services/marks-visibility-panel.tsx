@@ -9,9 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -83,19 +80,21 @@ export function MarksVisibilityPanel({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+    <div className="space-y-3">
+      <div>
+        <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
           <ShieldCheck className="size-4 text-primary" />
           Student Marks Visibility Control
-        </CardTitle>
-        <CardDescription>
+        </h3>
+        <p className="text-xs text-muted-foreground">
           {mode === "HOD"
             ? "Marks remain hidden from students by default. Request Admin to publish department marks once evaluation is finalized."
             : "Control student marks visibility based on HOD requests."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </p>
+      </div>
+
+      <Card className="shadow-xs">
+        <CardContent className="space-y-4 pt-5">
         {mode === "HOD" && (
           <form onSubmit={handleHodRequest} className="flex flex-col gap-2 sm:flex-row">
             <Input
@@ -163,7 +162,8 @@ export function MarksVisibilityPanel({
             </Table>
           </div>
         )}
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

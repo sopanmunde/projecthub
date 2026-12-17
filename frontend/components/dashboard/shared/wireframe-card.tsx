@@ -4,11 +4,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
-  CardAction,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -34,18 +30,21 @@ export function WireframeCard({
   const hasHeader = Boolean(title || subtitle || hasMetric || action);
 
   return (
-    <Card
-      className={cn(
-        "gap-4 py-5 shadow-xs transition-colors duration-150",
-        className
-      )}
-    >
+    <div className={cn("flex flex-col gap-3", className)}>
       {hasHeader && (
-        <CardHeader className="px-5">
-          {title && <CardTitle className="text-base leading-snug">{title}</CardTitle>}
-          {subtitle && <CardDescription className="text-xs">{subtitle}</CardDescription>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {title && (
+              <h3 className="text-base font-semibold tracking-tight leading-snug">
+                {title}
+              </h3>
+            )}
+            {subtitle && (
+              <p className="text-xs text-muted-foreground">{subtitle}</p>
+            )}
+          </div>
           {(hasMetric || action) && (
-            <CardAction className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
               {hasMetric && (
                 <Badge
                   variant="secondary"
@@ -55,13 +54,15 @@ export function WireframeCard({
                 </Badge>
               )}
               {action}
-            </CardAction>
+            </div>
           )}
-        </CardHeader>
+        </div>
       )}
       {children !== undefined && children !== null && (
-        <CardContent className="space-y-3 px-5">{children}</CardContent>
+        <Card className="flex-1 gap-4 py-5 shadow-xs transition-colors duration-150">
+          <CardContent className="flex-1 space-y-3 px-5">{children}</CardContent>
+        </Card>
       )}
-    </Card>
+    </div>
   );
 }

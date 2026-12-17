@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/collapsible";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FilePickerButton } from "@/components/ui/file-picker";
 import { FileTree, type FileTreeNode } from "@/components/ui/file-tree";
 import { Input } from "@/components/ui/input";
 import {
@@ -730,13 +731,11 @@ export function SubmissionsPanel({
                   <FieldLabel className="text-xs">
                     Choose File or Enter Filename
                   </FieldLabel>
-                  <Input
-                    type="file"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
+                  <FilePickerButton
+                    fileName={fileName}
+                    onFileSelect={(f) => {
                       if (f) setFileName(f.name);
                     }}
-                    className="h-8 text-xs"
                   />
                 </Field>
 
